@@ -275,10 +275,6 @@ Native 插件的 Cargo 依赖写法如下：
 [dependencies]
 player-plugin = { package = "vesper-player-plugin", version = "=0.12.1" }
 ```
-### HarmonyOS（鸿蒙原生预览版）
-
-ArkTS 应用可单独使用核心 HAR，也可加上 ArkUI 绑定和 Stage 控件。[鸿蒙宿主指南](lib/harmony/README.md)列出了预览版支持的媒体类型，[ArkUI 示例](examples/harmony-arkui-host/README.md)展示了三个包的用法。
-
 
 其中 `vesper-player-plugin` 是 crates.io 上的分发包名，依赖 key
 `player-plugin` 继续对应 Rust 中的 `player_plugin` import，因此现有源码不需要采用
@@ -320,6 +316,10 @@ iOS 以 `VesperPlayerKit` 分发，可作为 local Swift Package 进行源码集
 XCFramework 进行 release packaging。公开 API 以 Swift 为主，面向 UIKit / SwiftUI host。
 
 最低要求：iOS 17.0+、Xcode 16+；发布产物面向 arm64 device / Apple Silicon Simulator。
+
+### HarmonyOS（鸿蒙原生预览版）
+
+ArkTS 应用可单独使用核心 HAR，也可加上 ArkUI 绑定和 Stage 控件。[鸿蒙宿主指南](lib/harmony/README.md)列出了预览版支持的媒体类型，[ArkUI 示例](examples/harmony-arkui-host/README.md)展示了三个包的用法。
 
 ### Flutter
 
@@ -443,8 +443,6 @@ OpenSSL。桌面 fallback 构建默认偏向 LGPL，但静态方式分发桌面�
 可重新链接材料，或等效的 LGPL 合规机制。
 
 在发布任何包含 FFmpeg 的 app 或 SDK 产物前，需要附上 FFmpeg 声明与许可文本，
-- 鸿蒙 API 26+ arm64 预览包包括 `vesper-player-kit.har`、`vesper-player-kit-arkui.har`
-  和 `vesper-player-kit-arkui-ui.har`。从同一 tag 获取所需 HAR，按[本地接入指南](lib/harmony/TESTING.md#integrate-the-hars)配置依赖。
 提供精确对应的 FFmpeg 源码与 configure flags，保留用户重新链接权利，并在
 打包 OpenSSL / libxml2 时同步跟踪它们的声明。发布检查清单与条目模板见
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
@@ -487,6 +485,8 @@ GitHub Releases 会以 `VesperPlayerKit` 产品名发布移动端下载产物：
   `VesperPlayerPerformanceDiagnosticsPlugin.xcframework.zip`
 - iOS FFmpeg 合规与源码：`VesperPlayerOptionalPlugins-FFmpeg-Compliance.zip`、
   `VesperPlayerOptionalPlugins-FFmpeg-<version>-source.tar.xz`
+- 鸿蒙 API 26+ arm64 预览包包括 `vesper-player-kit.har`、`vesper-player-kit-arkui.har`
+  和 `vesper-player-kit-arkui-ui.har`。从同一 tag 获取所需 HAR，按[本地接入指南](lib/harmony/TESTING.md#integrate-the-hars)配置依赖。
 - 用于校验 release artifact 的 `SHA256SUMS.txt`
 
 Android 打包当前仅提供 `arm64-v8a`。iOS 二进制打包仅提供 arm64 iPhoneOS

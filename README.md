@@ -403,6 +403,13 @@ Swift-first and designed for UIKit / SwiftUI hosts.
 Minimum target: iOS 17.0+, Xcode 16+, and arm64 device / Apple Silicon Simulator
 builds for the published artifacts.
 
+### HarmonyOS preview
+
+ArkTS apps use `@vesper/player-kit` with optional ArkUI binding and Stage
+packages. The [HarmonyOS host kit guide](lib/harmony/README.md) describes the
+Media Kit AVPlayer route and the supported source profiles. The
+[ArkUI example](examples/harmony-arkui-host/README.md) consumes the packaged HARs.
+
 ### Flutter
 
 Flutter is a federated plugin family:
@@ -423,13 +430,6 @@ The Flutter package family is published to pub.dev. SourceNormalizer and remux
 remain direct, opt-in dependencies and are not pulled in by `vesper_player`.
 
 ## Building From Source
-### HarmonyOS preview
-
-ArkTS apps use `@vesper/player-kit` with optional ArkUI binding and Stage
-packages. The [HarmonyOS host kit guide](lib/harmony/README.md) describes the
-Media Kit AVPlayer route and the supported source profiles. The
-[ArkUI example](examples/harmony-arkui-host/README.md) consumes the packaged HARs.
-
 
 Common verification commands are listed below. Platform-specific setup and
 toolchain notes live in the platform READMEs linked from [Start Here](#start-here).
@@ -624,6 +624,9 @@ name:
 - iOS FFmpeg redistribution materials:
   `VesperPlayerOptionalPlugins-FFmpeg-Compliance.zip` and
   `VesperPlayerOptionalPlugins-FFmpeg-<version>-source.tar.xz`
+- HarmonyOS native preview for API 26+ arm64 includes `vesper-player-kit.har`,
+  `vesper-player-kit-arkui.har`, and `vesper-player-kit-arkui-ui.har`.
+  Use files from one tag with the [HAR integration guide](lib/harmony/TESTING.md#integrate-the-hars).
 - `SHA256SUMS.txt` for release artifact verification
 
 The canonical iOS release gate validates the archive layout and metadata, then
@@ -644,9 +647,6 @@ run the separate physical-device gate and retain its provenance and XCResult:
   --development-team <TEAM_ID> \
   --output-directory /path/to/new-evidence-directory \
   --allow-provisioning-updates
-- HarmonyOS native preview for API 26+ arm64 includes `vesper-player-kit.har`,
-  `vesper-player-kit-arkui.har`, and `vesper-player-kit-arkui-ui.har`.
-  Use files from one tag with the [HAR integration guide](lib/harmony/TESTING.md#integrate-the-hars).
 ```
 
 See [`scripts/README.md`](scripts/README.md) for the retained evidence contract
@@ -684,6 +684,7 @@ generation tasks during their own Gradle / Xcode build.
 ## Current Status
 
 The workspace and package metadata identify the `0.12.1` product version.
+The HarmonyOS HARs use the independent preview version `0.9.1-harmony.0`.
 This checkout contains the native plugin candidate. The [changelog](CHANGELOG.md)
 records released behavior. The
 [current checklist](CURRENT-CHECKLIST.md) tracks candidate verification, and the
@@ -704,4 +705,3 @@ Additional attribution and bundled-binary notes live in:
 
 - [NOTICE](NOTICE)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
-The HarmonyOS HARs use the independent preview version `0.9.1-harmony.0`.
