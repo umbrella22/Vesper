@@ -1350,6 +1350,46 @@ fn android_api_level() -> Result<u32, FfmpegError> {
     Ok(parsed)
 }
 
+pub(crate) fn configure_plugin_cargo_ndk(
+    command: &mut Command,
+    ndk_root: &Path,
+) -> Result<(), FfmpegError> {
+    // Windows can build the relay against an already-provisioned FFmpeg runtime.
+    #[cfg(windows)]
+    let sysroot = ndk_root
+        .join("toolchains/llvm/prebuilt")
+        .join("windows-x86_64")
+        .join("sysroot");
+    #[cfg(not(windows))]
+    let sysroot = android_toolchain(ndk_root)?.sysroot;
+    let api = android_api_level()?.to_string();
+    // cargo-ndk 4.1 sets the underscored bindgen variable with only the sysroot
+    // and include path. NDK r30 also needs the API in Clang's target triple.
+    let bindgen_key = format!("BINDGEN_EXTRA_CLANG_ARGS_{ANDROID_RUST_TARGET}");
+    let mut clang_args = env::var_os(&bindgen_key)
+        .or_else(|| env::var_os(bindgen_key.replace('-', "_")))
+        .or_else(|| env::var_os("BINDGEN_EXTRA_CLANG_ARGS"))
+        .unwrap_or_default();
+    if !clang_args.is_empty() {
+        clang_args.push(" ");
+    }
+    clang_args.push(crate::ffmpeg::join_shell_quoted(&[
+        format!("--target={ANDROID_RUST_TARGET}{api}"),
+        format!("--sysroot={}", sysroot.display()),
+        format!(
+            "-I{}",
+            sysroot
+                .join("usr/include")
+                .join(ANDROID_RUST_TARGET)
+                .display()
+        ),
+    ]));
+    command
+        .env("CARGO_NDK_PLATFORM", api)
+        .env(bindgen_key, clang_args);
+    Ok(())
+}
+
 fn ensure_ffmpeg_source(root: &Path, source: &FfmpegBuildSource) -> Result<PathBuf, FfmpegError> {
     let path = configured_archive_path(
         root,
@@ -1959,6 +1999,38 @@ fn map_gradle_error(error: gradle::GradleError) -> FfmpegError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+    #[test]
+    fn plugin_bindgen_uses_the_ffmpeg_api_and_a_quoted_ndk_sysroot() {
+        let temp = tempfile::tempdir().unwrap();
+        let ndk = temp.path().join("Android NDK");
+        let host = match env::consts::OS {
+            "macos" => "darwin-x86_64",
+            "windows" => "windows-x86_64",
+            _ => "linux-x86_64",
+        };
+        let toolchain = ndk.join("toolchains/llvm/prebuilt").join(host);
+        let sysroot = toolchain.join("sysroot");
+        fs::create_dir_all(toolchain.join("bin")).unwrap();
+        fs::create_dir_all(&sysroot).unwrap();
+        let mut command = Command::new("cargo-ndk");
+        configure_plugin_cargo_ndk(&mut command, &ndk).unwrap();
+        let environment: std::collections::BTreeMap<_, _> = command.get_envs().collect();
+        let api = environment[OsStr::new("CARGO_NDK_PLATFORM")]
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert_eq!(api, android_api_level().unwrap().to_string());
+        let flags = environment[OsStr::new("BINDGEN_EXTRA_CLANG_ARGS_aarch64-linux-android")]
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(flags.contains(&format!("--target=aarch64-linux-android{api} ")));
+        assert!(flags.contains(&format!("'--sysroot={}'", sysroot.display())));
+        let include = sysroot.join("usr/include").join(ANDROID_RUST_TARGET);
+        assert!(flags.contains(&format!("'-I{}'", include.display())));
+    }
 
     #[test]
     fn openssl_default_series_refreshes_an_older_cached_patch() {

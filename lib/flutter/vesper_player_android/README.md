@@ -17,6 +17,11 @@ report the required ABI, device ABIs, and process bitness. See the
 [main package's platform support section](../vesper_player/README.md#platform-support)
 for the error-handling contract and example.
 
+Android AARs built from this checkout carry Kotlin 2.4 metadata. A Flutter
+3.47.2 app can use its template's Kotlin 2.4.0 compiler to consume these
+AARs, including optional Google Cast support, with `compileSdk 37` and
+`minSdk 26`. The repository's Flutter example uses Kotlin 2.4.21.
+
 ## Platform Capabilities
 
 | Format / feature                            | Status                             |

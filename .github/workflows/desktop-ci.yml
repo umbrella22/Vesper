@@ -91,7 +91,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-audit
-        run: cargo install cargo-audit --version 0.22.2 --locked
+        run: cargo install cargo-audit --version 0.23.0 --locked
 
       - name: Audit workspace dependencies
         run: cargo audit --file Cargo.lock --deny unsound --deny yanked

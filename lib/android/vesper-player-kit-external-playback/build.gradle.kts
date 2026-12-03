@@ -136,19 +136,18 @@ extensions.configure<KotlinAndroidProjectExtension>("kotlin") {
 
 dependencies {
     val media3Version = "1.11.1"
-    // Keep the externally validated relay baseline while the Android toolchain advances independently.
-    val okhttpVersion = "5.4.0"
+    val okhttpVersion = "5.5.1"
 
     api(project.dependencies.project(":vesper-player-kit"))
     api(project.dependencies.project(":vesper-player-kit-ffmpeg-runtime"))
     api("androidx.appcompat:appcompat:1.8.0")
     api("androidx.media3:media3-cast:$media3Version")
-    api("androidx.mediarouter:mediarouter:1.8.1")
-    api("com.google.android.gms:play-services-cast-framework:22.3.1")
+    api("androidx.mediarouter:mediarouter:1.9.0")
+    api("com.google.android.gms:play-services-cast-framework:23.0.0")
     implementation("com.squareup.okhttp3:okhttp:$okhttpVersion")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260719")
+    testImplementation("org.json:json:20260814")
     testImplementation("com.squareup.okhttp3:mockwebserver:$okhttpVersion")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

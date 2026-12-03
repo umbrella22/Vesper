@@ -494,7 +494,7 @@ record the Darwin shared-library flags that replace FFmpeg's obsolete
 
 Android builds that explicitly opt into `--tls-backend openssl` provision
 OpenSSL from the 3.5 LTS series by default. Ordinary FFmpeg source builds use
-the 9.0 series, and Android DASH dependencies use the libxml2 2.15 series.
+the 9.1 series, and Android DASH dependencies use the libxml2 2.15 series.
 Each build checks the upstream release index even when an archive is cached and
 selects the highest patch available upstream or in `third_party/_cache`.
 Missing archives are downloaded into the cache under their exact versioned
@@ -503,7 +503,7 @@ remains usable. Exact `VESPER_FFMPEG_VERSION`,
 `VESPER_ANDROID_OPENSSL_VERSION`, and `VESPER_ANDROID_LIBXML2_VERSION`
 overrides skip release discovery for reproducible builds. Use the corresponding
 `*_SERIES` variables only for intentional series moves. The FFmpeg release
-policy retains its separate 9.0.2 source lock.
+policy retains its separate 9.1 source lock.
 
 Android dependency receipts record the resolved version, source URL, archive
 digest, ABI/API level, and installed-file digests. A changed patch or source

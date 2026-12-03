@@ -92,7 +92,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Cache third-party source archives
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: third_party/_cache
           key: ${{ runner.os }}-${{ runner.arch }}-vesper-source-${{ hashFiles('scripts/ffmpeg-source-policy.toml') }}
@@ -113,7 +113,7 @@ jobs:
         run: flutter --version
 
       - name: Generate local Flutter dependency overrides
-        run: ./scripts/vesper flutter local-overrides
+        run: ./scripts/vesper flutter local-overrides --include-optional-plugins
 
       - name: Analyze and test shared Flutter packages
         shell: bash
@@ -213,7 +213,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Cache third-party source archives
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: third_party/_cache
           key: ${{ runner.os }}-${{ runner.arch }}-vesper-source-${{ hashFiles('scripts/ffmpeg-source-policy.toml') }}
@@ -238,7 +238,7 @@ jobs:
         run: ./scripts/vesper ffi verify
 
       - name: Set up Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -258,13 +258,13 @@ jobs:
             "platform-tools" \
             "platforms;android-37.0" \
             "build-tools;37.0.0" \
-            "ndk;29.0.14206865"
+            "ndk;30.0.16248370"
 
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.3.1"
 
@@ -294,7 +294,7 @@ jobs:
         run: flutter --version
 
       - name: Generate local Flutter dependency overrides
-        run: ./scripts/vesper flutter local-overrides
+        run: ./scripts/vesper flutter local-overrides --include-optional-plugins
 
       - name: Write Android local.properties
         run: |
@@ -447,7 +447,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Cache third-party source archives
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: third_party/_cache
           key: ${{ runner.os }}-${{ runner.arch }}-vesper-source-${{ hashFiles('scripts/ffmpeg-source-policy.toml') }}
@@ -539,7 +539,7 @@ jobs:
         run: flutter --version
 
       - name: Generate local Flutter dependency overrides
-        run: ./scripts/vesper flutter local-overrides
+        run: ./scripts/vesper flutter local-overrides --include-optional-plugins
 
       - name: Flutter optional plugin pub publish dry-run
         shell: bash

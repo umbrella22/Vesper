@@ -156,7 +156,7 @@ MAVEN_GPG_PASSPHRASE="$(path-to-passphrase-provider)" \
 ## Minimum Requirements
 
 - Android API Level 26+
-- Kotlin 2.x
+- A Kotlin compiler that can read Kotlin 2.4 metadata
 - arm64 device or arm64 emulator
 
 These requirements define the supported product boundary. The Android package
@@ -165,13 +165,13 @@ Android versions, without a separate product-direction change.
 
 ## Source Build Toolchain
 
-- Gradle Wrapper `9.9.2`
+- Gradle Wrapper `9.9.3`
 - Android Gradle Plugin `9.1.1`
 - Gradle runtime JDK `21`
 - Java / Kotlin bytecode target `17`
-- Kotlin `2.2.10` for published AAR metadata; consumer apps may use Kotlin `2.4.20`
-- Android SDK `36` with Build Tools `36.0.0`
-- Android NDK `29.0.14206865`
+- Kotlin `2.4.21` for SDK builds (Kotlin 2.4 metadata)
+- Android compile SDK `37` (CI installs Build Tools `37.0.0`)
+- Android NDK `30.0.16248370`
 
 Gradle and CI pin the listed NDK version. Shell build helpers allow an explicit
 NDK override and can fall back to another complete installed NDK when the
@@ -640,7 +640,7 @@ installed files and that receipt. Android FFmpeg build metadata includes these
 dependency records, so a missing receipt, old release, changed source, or changed
 dependency build invalidates reuse of FFmpeg built against it. See
 [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) before publishing such an
-artifact. The current shared FFmpeg source lock is 9.0.2; the exact URL and
+artifact. The current shared FFmpeg source lock is 9.1; the exact URL and
 checksum are recorded in the repository policy and third-party notices.
 
 ## JNI Artifacts

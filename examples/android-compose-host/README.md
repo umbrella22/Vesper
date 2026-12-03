@@ -102,7 +102,7 @@ and only accepts generic `VesperPlayerSource` values.
 - Android Studio with Android Gradle Plugin 9.1 support
 - JDK 21 for Gradle
 - Android SDK 37, Build Tools 37.0.0, and minSdk 26
-- NDK `29.0.14206865`
+- NDK `30.0.16248370`
 - Rust toolchain with `aarch64-linux-android` target
 - arm64 device or arm64 emulator
 
@@ -113,15 +113,12 @@ imports should use `io.github.umbrella22.vesper.player.android` (plus
 
 ## Run
 
-1. Build the Android JNI libraries:
+1. From the repository root, prepare the host kit and shared FFmpeg runtime for
+   the sample. Repeat after changing the FFmpeg version or profile.
 
    ```sh
-   ./scripts/vesper android jni
-   # or for release: ./scripts/vesper android jni release
+   ./scripts/vesper android aar --include-optional-plugins
    ```
-
-   Output is written to
-   `lib/android/vesper-player-kit/src/<debug|release>/jniLibs/<abi>/libvesper_player_android.so`.
 
    If the script fails, install missing tooling:
 
@@ -136,6 +133,8 @@ imports should use `io.github.umbrella22.vesper.player.android` (plus
 3. Run the app on an arm64 emulator or physical device.
 
 ## Build From CLI
+
+After preparing the host kit and FFmpeg runtime, build the release variant.
 
 ```sh
 cd examples/android-compose-host
@@ -159,14 +158,13 @@ GRADLE_USER_HOME=$PWD/.gradle/gradle-user-home ./gradlew \
 The project is pinned to:
 
 - Android Gradle Plugin `9.1.1`
-- Gradle Wrapper `9.9.2`
+- Gradle Wrapper `9.9.3`
 - Gradle runtime JDK `21`
 - Java / Kotlin bytecode target `17`
-- Kotlin `2.4.20` (consumer host; published Android AARs use the AGP-aligned
-  Kotlin `2.2.10` metadata baseline)
-- Compose BOM `2026.06.01`
-- Android SDK `36` with Build Tools `36.0.0`
-- Android NDK `29.0.14206865`
+- Kotlin `2.5.0` in the example host. The SDK builds its Android AARs with Kotlin `2.4.21`
+- Compose BOM `2026.09.00`
+- Android compile SDK `37` (CI installs Build Tools `37.0.0`)
+- Android NDK `30.0.16248370`
 
 With AGP 9.x, the `org.jetbrains.kotlin.android` plugin is built in and is not
 applied separately.

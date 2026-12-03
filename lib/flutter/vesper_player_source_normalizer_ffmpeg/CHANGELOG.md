@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use the shared FFmpeg 9.1 runtime for Android and iOS source normalization.
+
 ## 0.12.1 - 2026-12-03
 
 ## 0.12.0 - 2026-11-26

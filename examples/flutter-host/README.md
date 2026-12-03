@@ -44,13 +44,13 @@ log; it does not read Logcat, native logs, or system diagnostic streams.
 
 - Flutter 3.47.2+
 - Android Studio with AGP 9.1 support, JDK 21, Android SDK 37, NDK
-  `29.0.14206865`, and an arm64 device or emulator (for Android target)
+  `30.0.16248370`, and an arm64 device or emulator (for Android target)
 - Xcode 16+ and an arm64 Simulator or device (for iOS target)
 - Rust toolchain with the corresponding mobile targets installed
 
 The checked-in Android wrapper uses Gradle 9.3.1 for the minimum Flutter SDK,
 3.47.2. Android CI builds the arm64 release APK with that pair and with Flutter
-3.50.1 and Gradle 9.5.0. Both builds use AGP 9.1.1.
+3.50.1 and Gradle 9.5.0. Both builds use AGP 9.1.1 and Kotlin 2.4.21.
 
 The Android and iOS example targets share the base application identifier
 `io.github.umbrella22.vesper.example.flutterhost`. Native Flutter channels use
@@ -58,6 +58,15 @@ The Android and iOS example targets share the base application identifier
 through plugin auto-registration.
 
 ## Run
+
+For an Android source build, run these commands from the repository root on a
+fresh checkout and after changing the FFmpeg version or profile. They select
+the local Flutter plugins and stage the shared FFmpeg libraries used by Gradle.
+
+```sh
+./scripts/vesper flutter local-overrides --include-optional-plugins
+./scripts/vesper android aar --include-optional-plugins
+```
 
 ```sh
 cd examples/flutter-host
@@ -67,11 +76,12 @@ flutter run
 
 ## Build
 
-Android release APK:
+After preparing the Android source build, build and verify the release APK.
 
 ```sh
 cd examples/flutter-host
-flutter build apk --release
+flutter build apk --release --target-platform android-arm64
+../../scripts/vesper flutter verify-android-release build/app/outputs/flutter-apk/app-release.apk
 ```
 
 iOS release (no codesign):

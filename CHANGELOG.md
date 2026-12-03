@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+<!-- release-notes:en -->
+
+- Build the Android and iOS FFmpeg runtimes from the signed FFmpeg 9.1 source archive.
+- Build Android AARs with Kotlin 2.4.21. Kotlin consumers need a compiler that can read 2.4 metadata. The standalone Compose example uses Kotlin 2.5.0.
+- Update Android external playback to Google Cast 23.0.0, MediaRouter 1.9.0, and OkHttp 5.5.1.
+- Build native Android packages with Gradle 9.9.3 and NDK r30. Flutter 3.47.2 and 3.50.1 continue to use AGP 9.1.1, with Android API 26 as the minimum.
+- Update the Rust build toolchain to 1.100.1 and refresh workspace dependencies. The minimum supported Rust version is 1.99.0.
+
+<!-- release-notes:zh-CN -->
+
+- Android 和 iOS 的 FFmpeg 运行库升级至 9.1，使用上游签名的源码包构建。
+- Android AAR 使用 Kotlin 2.4.21 构建，接入方的 Kotlin 编译器需要能读取 2.4 元数据。独立 Compose 示例使用 Kotlin 2.5.0。
+- Android 外部播放升级至 Google Cast 23.0.0、MediaRouter 1.9.0 和 OkHttp 5.5.1。
+- 原生 Android 包使用 Gradle 9.9.3 和 NDK r30 构建。Flutter 3.47.2 和 3.50.1 均使用 AGP 9.1.1，最低支持 Android API 26。
+- Rust 构建工具链升级至 1.100.1，并更新工作区依赖。最低支持的 Rust 版本为 1.99.0。
+
 ## 0.12.1 - 2026-12-03
 
 <!-- release-notes:en -->

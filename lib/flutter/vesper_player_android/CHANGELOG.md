@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Consume Android AARs built with Kotlin 2.4.21. The Flutter 3.47.2 template's Kotlin 2.4.0 compiler can read their metadata.
+
 ## 0.12.1 - 2026-12-03
 
 ## 0.12.0 - 2026-11-26

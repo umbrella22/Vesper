@@ -230,7 +230,7 @@ root does not contain shared Gradle state. An explicit non-empty
 `GRADLE_USER_HOME` override still takes precedence. Invoke Android commands
 through `./scripts/vesper`; no shell helper is required.
 
-The Android library and Compose host pin Gradle 9.9.2. The Flutter Android
+The Android library and Compose host pin Gradle 9.9.3. The Flutter Android
 host pins Gradle 9.3.1 for Flutter 3.47.2, including in release jobs. Flutter
 Android CI also builds the release APK with Flutter 3.50.1, setting the host
 wrapper to Gradle 9.5.0 for that build. All three builds use AGP 9.1.1.
@@ -281,7 +281,7 @@ Repository `pubspec.yaml` files use publish-ready hosted constraints. Local
 development uses generated, ignored `pubspec_overrides.yaml` files:
 
 ```sh
-./scripts/vesper flutter local-overrides
+./scripts/vesper flutter local-overrides --include-optional-plugins
 ```
 
 Flutter CI generates the same overrides before resolving package or example
@@ -483,7 +483,7 @@ tarballs somewhere else.
 ## Conventions
 
 - The default Android ABI is `arm64-v8a`; override it with command arguments or `RUST_ANDROID_ABIS`.
-- The default Android NDK version is `29.0.14206865`. Gradle and CI pin that
+- The default Android NDK version is `30.0.16248370`. Gradle and CI pin that
   version. The Rust CLI honors explicit overrides and otherwise resolves a
   complete installation from `ANDROID_SDK_ROOT` / `ANDROID_HOME`, including a
   fallback installed NDK when the default version is unavailable.
@@ -495,7 +495,7 @@ tarballs somewhere else.
   directory overrides continue to use the existing `VESPER_*` environment
   variable semantics.
 - FFmpeg source builds default to the shared audited source series declared in
-  `scripts/ffmpeg-source-policy.toml` (9.0 series, with a separate 9.0.2 release
+  `scripts/ffmpeg-source-policy.toml` (9.1 series, with a separate 9.1 release
   lock). The resolver checks upstream release indexes even with a populated
   cache and selects the highest matching patch available upstream or locally.
   It downloads missing versioned archives into `third_party/_cache`; an index

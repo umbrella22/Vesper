@@ -2045,7 +2045,7 @@ fn flag_matches(argument: &str, flag: &str) -> bool {
             .is_some_and(|suffix| suffix.starts_with('='))
 }
 
-fn join_shell_quoted(values: &[String]) -> String {
+pub(crate) fn join_shell_quoted(values: &[String]) -> String {
     values
         .iter()
         .map(|value| {
@@ -2766,9 +2766,9 @@ forbid_openssl = true
                 let metadata = native.metadata_text(
                     "apple",
                     slice,
-                    "9.0.2",
+                    "9.1",
                     Path::new("fixture.tar.xz"),
-                    "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz",
+                    "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz",
                     "fixture-sha256",
                     &arguments,
                 );

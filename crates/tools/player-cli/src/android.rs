@@ -21,7 +21,7 @@ use player_cli::{EmbeddedRegistryFragment, EmbeddedRegistryTarget, PluginProject
 
 const DEFAULT_ANDROID_ABI: &str = "arm64-v8a";
 const ANDROID_RUST_TARGET: &str = "aarch64-linux-android";
-const DEFAULT_ANDROID_NDK_VERSION: &str = "29.0.14206865";
+const DEFAULT_ANDROID_NDK_VERSION: &str = "30.0.16248370";
 const ANDROID_JNI_LIBRARY: &str = "libvesper_player_android.so";
 const ANDROID_DECODER_LIBRARY: &str = "libvesper_decoder_mediacodec.so";
 const ANDROID_SOURCE_NORMALIZER_LIBRARY: &str = "libvesper_source_normalizer_ffmpeg.so";
@@ -475,6 +475,8 @@ pub(crate) fn build_ffmpeg_plugin(
         }
 
         let mut command = Command::new(&cargo_ndk);
+        crate::ffmpeg_android::configure_plugin_cargo_ndk(&mut command, &ndk_root)
+            .map_err(map_ffmpeg_error)?;
         command
             .current_dir(root)
             .arg("ndk")
@@ -1504,6 +1506,8 @@ pub(crate) fn build_external_playback_jni(
             &ffmpeg_abi_directory.join("vesper-ffmpeg-build-metadata.txt"),
         )?;
         let mut command = Command::new(&cargo_ndk);
+        crate::ffmpeg_android::configure_plugin_cargo_ndk(&mut command, &ndk_root)
+            .map_err(map_ffmpeg_error)?;
         command
             .current_dir(root)
             .args(["ndk", "-o"])

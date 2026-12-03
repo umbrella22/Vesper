@@ -411,7 +411,7 @@ Rust CLI 会解析所配置 FFmpeg 系列中的最高可用 patch，下载或复
 build-script wrapper 自动启动 provision 逻辑。
 
 本地源码压缩包默认缓存到 `third_party/_cache`。当前 FFmpeg source policy 锁定为
-9.0.1；FFmpeg、OpenSSL 和 libxml2
+9.1；FFmpeg、OpenSSL 和 libxml2
 源码压缩包会先从该目录复用；缺失时，构建 helper 会从上游 release URL 下载到该目录。
 
 可用覆盖变量：

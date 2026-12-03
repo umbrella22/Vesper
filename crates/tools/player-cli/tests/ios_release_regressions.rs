@@ -447,11 +447,22 @@ fn ios_optional_release_real_fixture_rejects_policy_drift() {
     let unlocked_source = temporary.path().join("unlocked-source");
     copy_release_fixture(&source, &unlocked_source);
     let locked_version = source_version(&unlocked_source);
+    let mut components = locked_version.split('.');
+    let major = components.next().expect("FFmpeg major version");
+    let minor = components.next().expect("FFmpeg minor version");
+    let next_patch = components
+        .next()
+        .unwrap_or("0")
+        .parse::<u64>()
+        .expect("numeric FFmpeg patch")
+        + 1;
     fs::rename(
         unlocked_source.join(format!(
             "VesperPlayerOptionalPlugins-FFmpeg-{locked_version}-source.tar.xz"
         )),
-        unlocked_source.join("VesperPlayerOptionalPlugins-FFmpeg-9.0.999-source.tar.xz"),
+        unlocked_source.join(format!(
+            "VesperPlayerOptionalPlugins-FFmpeg-{major}.{minor}.{next_patch}-source.tar.xz"
+        )),
     )
     .expect("rename source archive to an unlocked compatible version");
     expect_verification_failure(&unlocked_source, "does not match locked release version");

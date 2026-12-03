@@ -18,15 +18,15 @@ FFmpeg binaries or any other vendored third-party binary bundle inside the
 repository root.
 
 The checked-in FFmpeg source policy locks release source inputs
-to FFmpeg **9.0.2** from
-<https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz>. The archive SHA-256 is
-`8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e`; local
-source-build helpers reuse `third_party/_cache/ffmpeg-9.0.2.tar.xz` when it is
+to FFmpeg **9.1** from
+<https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz>. The archive SHA-256 is
+`1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433`; local
+source-build helpers reuse `third_party/_cache/ffmpeg-9.1.tar.xz` when it is
 present. This source lock does not by itself constitute a redistributed FFmpeg
 binary or satisfy the release obligations below.
 
 Ordinary source builds resolve the latest patch in the configured FFmpeg series
-(9.0 by default) independently of this release lock. Android DASH source builds
+(9.1 by default) independently of this release lock. Android DASH source builds
 resolve the latest patch in the **libxml2 2.15** series, and optional Android
 OpenSSL overlays resolve the latest patch in the **OpenSSL 3.5 LTS** series.
 Release-index checks compare upstream and cached patches; missing versioned
@@ -264,9 +264,9 @@ Notes: <additional attribution, patent, or platform-specific details>
 The optional `vesper-player-kit-external-playback` Android artifact uses the
 following libraries for its private relay HTTP transport:
 
-- OkHttp 5.4.0, Copyright 2019 Square, Inc., Apache License 2.0,
+- OkHttp 5.5.1, Copyright 2019 Square, Inc., Apache License 2.0,
   <https://square.github.io/okhttp/>.
-- Okio 3.17.0, Copyright 2013 Square, Inc., Apache License 2.0,
+- Okio 3.18.1, Copyright 2013 Square, Inc., Apache License 2.0,
   <https://square.github.io/okio/>.
 
 These libraries are packaged under their own Apache-2.0 terms. Their upstream

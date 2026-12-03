@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Build the optional remux and source normalizer frameworks against FFmpeg 9.1. The corresponding source archive and checksums ship with the release.
+
 ## 0.12.1 - 2026-12-03
 
 - Keep Rust and C implementation symbols private in the core framework while preserving the public Swift interface.

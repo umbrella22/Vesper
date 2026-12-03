@@ -18,8 +18,8 @@ capabilities, while platform selectors describe build targets. Preserve ordered
 deduplicated lists and apply platform overrides after inheritance. Validate
 network/OpenSSL restrictions and all CLI overlays before building.
 
-Ordinary FFmpeg source builds resolve patches within the 9.0 series; the
-release source lock remains 9.0.2. Android DASH builds use the libxml2 2.15
+Ordinary FFmpeg source builds resolve patches within the 9.1 series; the
+release source lock remains 9.1. Android DASH builds use the libxml2 2.15
 series, and optional OpenSSL overlays use the 3.5 LTS series. Every ordinary
 build checks upstream even when archives are cached and selects the highest
 matching patch available upstream or locally. Missing versioned archives are

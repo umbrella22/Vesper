@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build the AARs with Kotlin 2.4.21. Kotlin consumers need a compiler that reads Kotlin 2.4 metadata. The minimum Android API level is 26.
+- Upgrade Cast to 23.0.0, MediaRouter to 1.9.0, and OkHttp to 5.5.1. The optional FFmpeg runtime uses the signed FFmpeg 9.1 release.
+
 ## 0.12.1 - 2026-12-03
 
 - Preserve the previous download state when a snapshot write is interrupted.

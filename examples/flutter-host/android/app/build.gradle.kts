@@ -102,7 +102,7 @@ val androidExtension = extensions.getByType(ApplicationExtension::class.java)
 extensions.configure<ApplicationExtension>("android") {
     namespace = "io.github.umbrella22.vesper.example.flutterhost"
     compileSdk = 37
-    ndkVersion = "29.0.14206865"
+    ndkVersion = "30.0.16248370"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

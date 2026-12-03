@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Upgrade Android casting to Google Cast 23.0.0 and MediaRouter 1.9.0. The relay uses OkHttp 5.5.1 and the shared FFmpeg 9.1 runtime.
+
 ## 0.12.1 - 2026-12-03
 
 ## 0.12.0 - 2026-11-26

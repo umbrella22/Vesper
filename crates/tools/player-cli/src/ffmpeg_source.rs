@@ -167,7 +167,7 @@ impl FfmpegSourcePolicy {
                 path.display()
             )));
         }
-        let expected_url = source_url_for_version(&release_version);
+        let expected_url = source_url_for_version(&document.release.version);
         if document.release.source_url != expected_url {
             return Err(FfmpegSourcePolicyError::invalid(format!(
                 "locked FFmpeg source URL must be '{expected_url}' for version '{}' in '{}'",
@@ -184,7 +184,7 @@ impl FfmpegSourcePolicy {
             compatibility_requirement,
             default_series: document.compatibility.default_series,
             release: FfmpegSourceLock {
-                version: release_version,
+                version: document.release.version,
                 source_url: document.release.source_url,
                 source_sha256: document.release.source_sha256,
             },
@@ -224,18 +224,6 @@ impl FfmpegSourcePolicy {
             )));
         }
         Ok(version)
-    }
-
-    pub(crate) fn parse_compatible_source_asset(
-        &self,
-        asset_name: &str,
-    ) -> Result<Version, FfmpegSourcePolicyError> {
-        let version = source_asset_version(asset_name).ok_or_else(|| {
-            FfmpegSourcePolicyError::invalid(format!(
-                "invalid optional iOS FFmpeg source asset name: {asset_name}"
-            ))
-        })?;
-        self.parse_compatible_version(version)
     }
 
     /// Validate a two-component source series and return its numeric parts.
@@ -313,12 +301,11 @@ impl FfmpegSourcePolicy {
     ) -> Result<FfmpegBuildSource, FfmpegSourcePolicyError> {
         let normalized_version = normalize_series_version(&version)?;
         self.parse_compatible_version(&normalized_version)?;
-        let archive_name = format!("{FFMPEG_ARCHIVE_PREFIX}{version}{FFMPEG_ARCHIVE_SUFFIX}");
-        let source_url = source_url.unwrap_or_else(|| {
-            format!("https://ffmpeg.org/releases/{FFMPEG_ARCHIVE_PREFIX}{version}{FFMPEG_ARCHIVE_SUFFIX}")
-        });
-        let expected_sha256 = (normalized_version == self.release.version.to_string())
-            .then(|| self.release.source_sha256.clone());
+        let archive_name = source_archive_name_for_version(&version);
+        let source_url = source_url.unwrap_or_else(|| source_url_for_version(&version));
+        let expected_sha256 = (normalized_version
+            == normalize_series_version(self.release.version())?)
+        .then(|| self.release.source_sha256.clone());
         Ok(FfmpegBuildSource {
             version,
             archive_name,
@@ -330,13 +317,14 @@ impl FfmpegSourcePolicy {
 
 #[derive(Debug, Clone)]
 pub(crate) struct FfmpegSourceLock {
-    version: Version,
+    // Keep the archive spelling: upstream publishes an initial series release as e.g. "9.1".
+    version: String,
     source_url: String,
     source_sha256: String,
 }
 
 impl FfmpegSourceLock {
-    pub(crate) fn version(&self) -> &Version {
+    pub(crate) fn version(&self) -> &str {
         &self.version
     }
 
@@ -349,9 +337,9 @@ impl FfmpegSourceLock {
     }
 
     pub(crate) fn locked_build_source(&self) -> FfmpegBuildSource {
-        let version = self.version.to_string();
+        let version = self.version.clone();
         FfmpegBuildSource {
-            archive_name: format!("{FFMPEG_ARCHIVE_PREFIX}{version}{FFMPEG_ARCHIVE_SUFFIX}"),
+            archive_name: source_archive_name_for_version(&version),
             version,
             source_url: self.source_url.clone(),
             expected_sha256: Some(self.source_sha256.clone()),
@@ -405,19 +393,18 @@ struct FfmpegReleaseDocument {
     source_sha256: String,
 }
 
-pub(crate) fn source_archive_name_for_version(version: &Version) -> String {
-    format!("ffmpeg-{version}.tar.xz")
+pub(crate) fn source_archive_name_for_version(version: &str) -> String {
+    format!("{FFMPEG_ARCHIVE_PREFIX}{version}{FFMPEG_ARCHIVE_SUFFIX}")
 }
 
-pub(crate) fn source_url_for_version(version: &Version) -> String {
+pub(crate) fn source_url_for_version(version: &str) -> String {
     format!(
         "https://ffmpeg.org/releases/{}",
         source_archive_name_for_version(version)
     )
 }
 
-#[allow(dead_code)]
-pub(crate) fn source_asset_name_for_version(version: &Version) -> String {
+pub(crate) fn source_asset_name_for_version(version: &str) -> String {
     format!("{SOURCE_ASSET_PREFIX}{version}{SOURCE_ASSET_SUFFIX}")
 }
 
@@ -591,8 +578,13 @@ fn normalize_series_version(value: &str) -> Result<String, FfmpegSourcePolicyErr
 }
 
 fn parse_ffmpeg_version(value: &str) -> Result<Version, String> {
-    let version = Version::parse(value)
-        .map_err(|error| format!("invalid exact FFmpeg version '{value}': {error}"))?;
+    let parsed = if value.bytes().filter(|&byte| byte == b'.').count() == 1 {
+        Version::parse(&format!("{value}.0"))
+    } else {
+        Version::parse(value)
+    };
+    let version =
+        parsed.map_err(|error| format!("invalid exact FFmpeg version '{value}': {error}"))?;
     if !version.pre.is_empty() || !version.build.is_empty() {
         return Err(format!(
             "FFmpeg version '{value}' must not contain prerelease or build metadata"
@@ -643,28 +635,29 @@ mod tests {
             return;
         };
         let policy = FfmpegSourcePolicy::load(&root).expect("load checked-in policy");
-        assert_eq!(policy.default_series(), "9.0");
-        assert_eq!(policy.release().version(), &Version::new(9, 0, 2));
+        assert_eq!(policy.default_series(), "9.1");
+        assert_eq!(policy.release().version(), "9.1");
         let source = policy
             .resolve_build_source(
                 &FfmpegBuildSourceInputs::default(),
                 [
                     "ffmpeg-8.1.2.tar.xz".to_owned(),
                     "ffmpeg-9.0.1.tar.xz".to_owned(),
-                    "ffmpeg-9.0.2.tar.xz".to_owned(),
+                    "ffmpeg-9.1.tar.xz".to_owned(),
                 ],
                 None,
             )
             .expect("resolve the checked-in FFmpeg cache entry");
-        assert_eq!(source.version, "9.0.2");
-        assert_eq!(source.archive_name, "ffmpeg-9.0.2.tar.xz");
+        assert_eq!(source, policy.release().locked_build_source());
+        assert_eq!(source.version, "9.1");
+        assert_eq!(source.archive_name, "ffmpeg-9.1.tar.xz");
         assert_eq!(
             source.source_url,
-            "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz"
+            "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"
         );
         assert_eq!(
             source.expected_sha256.as_deref(),
-            Some("8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e")
+            Some("1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433")
         );
     }
 
@@ -674,9 +667,7 @@ mod tests {
         assert_eq!(policy.compatibility_requirement(), ">=8.1.0, <8.2.0");
         assert_eq!(
             policy
-                .parse_compatible_source_asset(
-                    "VesperPlayerOptionalPlugins-FFmpeg-8.1.3-source.tar.xz"
-                )
+                .parse_compatible_version("8.1.3")
                 .expect("8.1.3 is compatible"),
             Version::new(8, 1, 3)
         );
@@ -889,7 +880,7 @@ mod tests {
     #[test]
     fn release_lock_remains_exact_and_is_not_used_as_build_default() {
         let policy = parse(TEST_FFMPEG_SOURCE_POLICY).expect("parse policy");
-        assert_eq!(policy.release().version(), &Version::new(8, 1, 2));
+        assert_eq!(policy.release().version(), "8.1.2");
         let locked = policy.release().locked_build_source();
         assert_eq!(locked.version, "8.1.2");
         assert_eq!(locked.archive_name, "ffmpeg-8.1.2.tar.xz");
@@ -909,6 +900,6 @@ mod tests {
             )
             .expect("resolve default build source");
         assert_eq!(source.version, "8.1");
-        assert_ne!(source.version, policy.release().version().to_string());
+        assert_ne!(source.version, policy.release().version());
     }
 }

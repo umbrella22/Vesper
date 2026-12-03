@@ -104,7 +104,7 @@ fn prepare_native_android_ffmpeg_fixture(
     let android_scripts = scripts.join("android");
     let cache = root.join("third_party/_cache");
     let sdk = root.join("android-sdk");
-    let ndk = sdk.join("ndk/29.0.14206865");
+    let ndk = sdk.join("ndk/30.0.16248370");
     #[cfg(target_os = "macos")]
     let host_tag = "darwin-x86_64";
     #[cfg(target_os = "linux")]
@@ -1592,10 +1592,10 @@ fn configure_ios_plugin_ffmpeg_fixture(fixture: &IosPluginFixture) {
                         "bsfs=\n",
                         "external_dependencies=none\n",
                         "license_flags=\n",
-                        "ffmpeg_version=9.0.2\n",
+                        "ffmpeg_version=9.1\n",
                         "source_archive=fixture.tar.xz\n",
-                        "source_url=https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz\n",
-                        "source_sha256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e\n",
+                        "source_url=https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz\n",
+                        "source_sha256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433\n",
                         "configure_line=--enable-shared {}\n",
                         "shared_library_link_flags=-dynamiclib -Wl,-install_name,$(INSTALL_NAME_DIR)/$(SLIBNAME_WITH_MAJOR),-current_version,$(LIBVERSION),-compatibility_version,$(LIBMAJOR)\n"
                     ),
@@ -1897,7 +1897,7 @@ fn rewrite_ios_ffmpeg_root_declared_profile(root: &std::path::Path, declared_pro
 fn configure_ios_release_source_fixture(root: &std::path::Path) {
     use sha2::{Digest, Sha256};
 
-    let version = "9.0.2";
+    let version = "9.1";
     let relative_archive = format!("third_party/_cache/ffmpeg-{version}.tar.xz");
     let archive_path = root.join(&relative_archive);
     fs::create_dir_all(archive_path.parent().expect("source archive parent"))
@@ -1937,7 +1937,7 @@ fn configure_ios_release_source_fixture(root: &std::path::Path) {
     fs::write(
         root.join("scripts/ffmpeg-source-policy.toml"),
         format!(
-            "schema_version = 1\n\n[compatibility]\nrequirement = \">=9.0.0, <9.1.0\"\ndefault_series = \"9.0\"\n\n[release]\nversion = \"{version}\"\nsource_url = \"https://ffmpeg.org/releases/ffmpeg-{version}.tar.xz\"\nsource_sha256 = \"{source_sha256}\"\n"
+            "schema_version = 1\n\n[compatibility]\nrequirement = \">=9.1.0, <9.2.0\"\ndefault_series = \"9.1\"\n\n[release]\nversion = \"{version}\"\nsource_url = \"https://ffmpeg.org/releases/ffmpeg-{version}.tar.xz\"\nsource_sha256 = \"{source_sha256}\"\n"
         ),
     )
     .expect("write iOS release source policy");
@@ -5855,7 +5855,7 @@ fn write_invalid_optional_ios_release_assets(release: &std::path::Path) {
         "VesperPlayerSourceNormalizerFfmpegPlugin.xcframework.zip",
         "VesperPlayerDecoderVideoToolboxPlugin.xcframework.zip",
         "VesperPlayerOptionalPlugins-FFmpeg-Compliance.zip",
-        "VesperPlayerOptionalPlugins-FFmpeg-9.0.2-source.tar.xz",
+        "VesperPlayerOptionalPlugins-FFmpeg-9.1-source.tar.xz",
     ] {
         fs::write(release.join(asset), b"invalid preflight fixture\n")
             .expect("write malformed optional iOS release asset");
@@ -6974,7 +6974,7 @@ fn prepare_android_optional_toolchain(root: &std::path::Path, tools: &std::path:
     fs::create_dir_all(&sdk).expect("create Android SDK fixture");
     std::os::unix::fs::symlink(native.sdk.join("ndk"), sdk.join("ndk"))
         .expect("link Android SDK NDK fixture");
-    std::os::unix::fs::symlink(native.sdk.join("ndk/29.0.14206865"), &ndk)
+    std::os::unix::fs::symlink(native.sdk.join("ndk/30.0.16248370"), &ndk)
         .expect("link Android NDK fixture");
     write_executable_script(
         &tools.join("rustc"),
@@ -7020,7 +7020,7 @@ fn prepare_android_stage_release_fixture(root: &std::path::Path) {
     }
     let abi = "arm64-v8a";
     let profile_hash = "custom-5887758ff8a3";
-    let runtime_metadata = b"ffmpeg_version=9.0.2\nsource_url=https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz\nsource_sha256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e\n";
+    let runtime_metadata = b"ffmpeg_version=9.1\nsource_url=https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz\nsource_sha256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433\n";
     let plugin_specs = [
         ("decoder-mediacodec", "vesper_decoder_mediacodec"),
         (
@@ -9337,7 +9337,7 @@ fn ios_stage_release_stages_core_and_optional_outputs_transactionally() {
         "VesperPlayerKit-ios-simulator-arm64.framework.zip",
         "VesperPlayerKit.xcframework.zip",
         "VesperPlayerOptionalPlugins-FFmpeg-Compliance.zip",
-        "VesperPlayerOptionalPlugins-FFmpeg-9.0.2-source.tar.xz",
+        "VesperPlayerOptionalPlugins-FFmpeg-9.1-source.tar.xz",
     ] {
         let metadata =
             fs::symlink_metadata(output.join(asset)).expect("inspect staged release asset");
@@ -9500,7 +9500,7 @@ fn ios_stage_release_preserves_previous_outputs_when_build_or_optional_staging_f
 #[test]
 fn ios_stage_release_preserves_previous_outputs_when_ffmpeg_source_drifts() {
     let (_directory, root, tools) = ios_stage_release_fixture();
-    let source = root.join("third_party/_cache/ffmpeg-9.0.2.tar.xz");
+    let source = root.join("third_party/_cache/ffmpeg-9.1.tar.xz");
     fs::OpenOptions::new()
         .append(true)
         .open(&source)
@@ -15803,8 +15803,9 @@ fn flutter_android_verification_ctrl_c_reaps_the_gradle_process_group() {
         "9.6.0",
         "cancel",
         r#"#!/bin/sh
-printf '%s' "$$" > "$FLUTTER_GRADLE_PID_FILE"
-sh -c 'trap "" INT TERM; printf "%s" "$$" > "$1"; while :; do sleep 1; done' sh "$FLUTTER_GRADLE_DESCENDANT_PID_FILE" &
+printf '%s' "$$" > "$FLUTTER_GRADLE_PID_FILE.tmp"
+mv "$FLUTTER_GRADLE_PID_FILE.tmp" "$FLUTTER_GRADLE_PID_FILE"
+sh -c 'trap "" INT TERM; printf "%s" "$$" > "$1.tmp" && mv "$1.tmp" "$1"; while :; do sleep 1; done' sh "$FLUTTER_GRADLE_DESCENDANT_PID_FILE" &
 trap '' INT TERM
 while :; do sleep 1; done
 "#,

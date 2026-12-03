@@ -77,7 +77,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: harmony-contracts
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       - name: Test Rust contracts
@@ -100,7 +100,7 @@ jobs:
           persist-credentials: false
       - name: Require Apple Silicon
         run: test "$(uname -s)" = Darwin && test "$(uname -m)" = arm64
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       - uses: ./.github/actions/setup-rust

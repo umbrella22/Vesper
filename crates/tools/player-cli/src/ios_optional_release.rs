@@ -148,7 +148,6 @@ mod implementation {
     use std::process::{Command, Stdio};
 
     use player_plugin_loader::EmbeddedPluginRegistry;
-    use semver::Version;
     use sha2::{Digest, Sha256};
     use tempfile::{NamedTempFile, TempDir};
     use unicode_casefold::UnicodeCaseFold;
@@ -161,7 +160,7 @@ mod implementation {
     use crate::external_process::{self, ExternalProcessErrorKind};
     use crate::ffmpeg_source::{
         FfmpegSourcePolicy, FfmpegSourcePolicyError, FfmpegSourcePolicyErrorKind,
-        source_asset_version, source_url_for_version,
+        source_asset_name_for_version, source_asset_version, source_url_for_version,
     };
 
     const COMPLIANCE_ASSET: &str = "VesperPlayerOptionalPlugins-FFmpeg-Compliance.zip";
@@ -386,20 +385,17 @@ mod implementation {
 
     #[derive(Debug, Clone)]
     struct ReleaseSource {
-        version: Version,
-        version_text: String,
+        version: String,
         source_url: String,
         source_asset: String,
         source_sha256: String,
     }
 
     impl ReleaseSource {
-        fn new(version: Version, source_asset: String, source_sha256: String) -> Self {
-            let source_url = source_url_for_version(&version);
-            let version_text = version.to_string();
+        fn new(version: &str, source_asset: String, source_sha256: String) -> Self {
+            let source_url = source_url_for_version(version);
             Self {
-                version,
-                version_text,
+                version: version.to_owned(),
                 source_url,
                 source_asset,
                 source_sha256,
@@ -512,11 +508,8 @@ mod implementation {
         let policy = FfmpegSourcePolicy::load(root).map_err(map_source_policy_error)?;
         let release_lock = policy.release();
         let release_source = ReleaseSource::new(
-            release_lock.version().clone(),
-            format!(
-                "VesperPlayerOptionalPlugins-FFmpeg-{}-source.tar.xz",
-                release_lock.version()
-            ),
+            release_lock.version(),
+            source_asset_name_for_version(release_lock.version()),
             release_lock.source_sha256().to_owned(),
         );
 
@@ -625,7 +618,7 @@ mod implementation {
                 "local_changes=none\n",
                 "external_dependencies={}\n"
             ),
-            release_source.version_text,
+            release_source.version,
             framework.declared_profile,
             framework.profile_hash,
             release_source.source_url,
@@ -672,11 +665,11 @@ mod implementation {
                 "`build-metadata/`. Vesper extracts the upstream archive without applying\n",
                 "source patches; `changes.diff` is therefore intentionally empty.\n"
             ),
-            release_source.version_text,
+            release_source.version,
             framework.declared_profile,
             framework.profile_hash,
             release_source.source_asset,
-            release_source.version_text,
+            release_source.version,
             release_source.source_asset,
             release_source.source_url,
             framework.declared_profile,
@@ -813,7 +806,7 @@ mod implementation {
         let release_directory =
             canonical_release_directory(release_directory, "optional iOS release")?;
         let policy = FfmpegSourcePolicy::load(root).map_err(map_source_policy_error)?;
-        let (source_asset, source_version) = discover_source_asset(&release_directory, &policy)?;
+        let source_asset = discover_source_asset(&release_directory, &policy)?;
         let mut assets = collect_release_assets(&release_directory, &source_asset)?;
         let temporary = tempfile::Builder::new()
             .prefix("vesper-ios-optional-release-snapshot.")
@@ -853,7 +846,8 @@ mod implementation {
                 policy.release().source_sha256()
             )));
         }
-        let release_source = ReleaseSource::new(source_version, source_asset, source_sha256);
+        let release_source =
+            ReleaseSource::new(policy.release().version(), source_asset, source_sha256);
         preflight_source_tar(&source_input, &release_source.version)?;
         copy_regular_file_snapshot(
             &source_input,
@@ -1076,7 +1070,7 @@ mod implementation {
     fn discover_source_asset(
         release_directory: &Path,
         policy: &FfmpegSourcePolicy,
-    ) -> Result<(String, Version), IosError> {
+    ) -> Result<String, IosError> {
         let entries = fs::read_dir(release_directory).map_err(|error| {
             IosError::storage(format!(
                 "failed to enumerate optional iOS release directory '{}': {error}",
@@ -1098,24 +1092,24 @@ mod implementation {
             let name = entry.file_name().into_string().map_err(|_| {
                 IosError::conformance("optional iOS release asset name is not UTF-8")
             })?;
-            if source_asset_version(&name).is_none() {
+            let Some(version) = source_asset_version(&name) else {
                 continue;
-            }
-            let version = policy
-                .parse_compatible_source_asset(&name)
+            };
+            policy
+                .parse_compatible_version(version)
                 .map_err(map_source_policy_error)?;
-            if &version != policy.release().version() {
+            if version != policy.release().version() {
                 return Err(IosError::conformance(format!(
                     "optional iOS FFmpeg source version '{version}' does not match locked release version '{}'",
                     policy.release().version()
                 )));
             }
-            if let Some((previous, _)) = source.as_ref() {
+            if let Some(previous) = source.as_ref() {
                 return Err(IosError::conformance(format!(
                     "optional iOS release contains ambiguous FFmpeg source assets: {previous}, {name}"
                 )));
             }
-            source = Some((name, version));
+            source = Some(name);
         }
         source.ok_or_else(|| {
             IosError::conformance(format!(
@@ -2549,12 +2543,7 @@ mod implementation {
         require_metadata_value(metadata, "platform", "apple", label)?;
         require_metadata_value(metadata, "target", expected_target, label)?;
         require_metadata_value(metadata, "declared_platform", "ios", label)?;
-        require_metadata_value(
-            metadata,
-            "ffmpeg_version",
-            &release_source.version_text,
-            label,
-        )?;
+        require_metadata_value(metadata, "ffmpeg_version", &release_source.version, label)?;
         require_metadata_value(metadata, "source_url", &release_source.source_url, label)?;
         require_metadata_value(
             metadata,
@@ -2596,7 +2585,7 @@ mod implementation {
         let record = parse_metadata_record(&bytes, None, &SOURCE_RECORD_KEYS, &path)?;
         for (key, expected) in [
             ("component", "FFmpeg"),
-            ("ffmpeg_version", release_source.version_text.as_str()),
+            ("ffmpeg_version", release_source.version.as_str()),
             ("license_mode", "LGPL-2.1-or-later"),
             ("linkage", "dynamic-frameworks"),
             ("source_url", release_source.source_url.as_str()),
@@ -2754,10 +2743,7 @@ mod implementation {
                 "LGPL-compatible reverse-engineering terms",
             ],
         )?;
-        let version_environment = format!(
-            "VESPER_APPLE_FFMPEG_VERSION={}",
-            release_source.version_text
-        );
+        let version_environment = format!("VESPER_APPLE_FFMPEG_VERSION={}", release_source.version);
         let archive_environment = format!(
             "VESPER_APPLE_FFMPEG_SOURCE_ARCHIVE=/path/to/{}",
             release_source.source_asset
@@ -2824,7 +2810,7 @@ mod implementation {
 
     fn read_source_license_files(
         source_archive: &Path,
-        version: &Version,
+        version: &str,
     ) -> Result<BTreeMap<String, Vec<u8>>, IosError> {
         let file = File::open(source_archive).map_err(|error| {
             IosError::storage(format!(
@@ -3600,7 +3586,7 @@ mod implementation {
         })
     }
 
-    fn preflight_source_tar(path: &Path, version: &Version) -> Result<(), IosError> {
+    fn preflight_source_tar(path: &Path, version: &str) -> Result<(), IosError> {
         let metadata = fs::metadata(path).map_err(|error| {
             IosError::storage(format!(
                 "failed to inspect FFmpeg source archive '{}': {error}",
@@ -4038,10 +4024,9 @@ mod implementation {
             let locked = "VesperPlayerOptionalPlugins-FFmpeg-8.1.2-source.tar.xz";
             fs::write(temporary.path().join(locked), b"fixture")
                 .expect("write locked source asset");
-            let (name, version) = discover_source_asset(temporary.path(), &policy)
+            let name = discover_source_asset(temporary.path(), &policy)
                 .expect("discover the locked patch release");
             assert_eq!(name, locked);
-            assert_eq!(version, Version::new(8, 1, 2));
 
             fs::remove_file(temporary.path().join(locked)).expect("remove locked source asset");
             let compatible = "VesperPlayerOptionalPlugins-FFmpeg-8.1.3-source.tar.xz";
@@ -4384,14 +4369,14 @@ mod implementation {
         #[test]
         fn source_tar_preflight_rejects_links_and_accepts_regular_tree() {
             let temporary = tempfile::tempdir().expect("create temporary directory");
-            let version = Version::new(8, 1, 3);
+            let version = "8.1.3";
             let valid = temporary.path().join("valid.tar.xz");
-            write_test_source_tar(&valid, false, &version);
-            preflight_source_tar(&valid, &version).expect("valid source tar");
+            write_test_source_tar(&valid, false, version);
+            preflight_source_tar(&valid, version).expect("valid source tar");
 
             let linked = temporary.path().join("linked.tar.xz");
-            write_test_source_tar(&linked, true, &version);
-            assert!(preflight_source_tar(&linked, &version).is_err());
+            write_test_source_tar(&linked, true, version);
+            assert!(preflight_source_tar(&linked, version).is_err());
         }
 
         #[test]
@@ -4479,13 +4464,13 @@ mod implementation {
             let temporary = tempfile::tempdir().expect("create temporary directory");
             let archive = temporary.path().join("compliance.zip");
             let release_source = ReleaseSource::new(
-                Version::new(8, 1, 3),
+                "8.1.3",
                 "VesperPlayerOptionalPlugins-FFmpeg-8.1.3-source.tar.xz".to_owned(),
                 "a".repeat(64),
             );
             let source_record = format!(
                 "component=FFmpeg\nffmpeg_version={}\nlicense_mode=LGPL-2.1-or-later\nlinkage=dynamic-frameworks\ndeclared_profile=source-normalizer\nprofile_hash=custom-e1eabc3db7bc\nsource_url={}\nsource_asset={}\nsource_sha256={}\nlocal_changes=none\nexternal_dependencies=none\n",
-                release_source.version_text,
+                release_source.version,
                 release_source.source_url,
                 release_source.source_asset,
                 release_source.source_sha256,
@@ -4603,7 +4588,7 @@ mod implementation {
             writer.finish().expect("finish ZIP fixture");
         }
 
-        fn write_test_source_tar(path: &Path, include_link: bool, version: &Version) {
+        fn write_test_source_tar(path: &Path, include_link: bool, version: &str) {
             let output = File::create(path).expect("create source tar fixture");
             let encoder = XzEncoder::new(output, 6);
             let mut builder = tar::Builder::new(encoder);
