@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-03
+
 ## 0.12.0 - 2026-11-26
 
 - Localize Stage copy: `VesperPlayerStage` now follows `Localizations.localeOf` and ships English and Simplified Chinese strings aligned with the Android and iOS host kits.

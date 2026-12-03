@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-03
+
+<!-- release-notes:en -->
+
+### Fixed
+
+- Android now replaces the download snapshot atomically. An interrupted save preserves the previous task list for the next launch.
+- Debug and Release Android JNI builds use separate output directories. A Gradle invocation that assembles multiple variants packages the matching native library in each AAR. Profile uses the Release library.
+- The optional FFmpeg remux plugin now interleaves separate audio and video sources by decode timestamp when assembling MP4 and Matroska files.
+- The Apple RTSP bridge bounds request reads and backs off when a client cannot accept response data. The HLS playlist still requires two complete fragments and a source GOP shorter than 2.5 seconds.
+- The iOS core framework keeps Rust and C implementation symbols private while preserving the public Swift interface.
+
+### Distribution
+
+- GitHub Releases now include the HarmonyOS core, ArkUI binding, and ArkUI controls as three individually downloadable HARs with SHA-256 checksums. The native preview targets API 26+ on arm64 and uses package version `0.9.1-harmony.0`.
+- The native Android SDK and Compose example now build with Gradle 9.9.2 and AGP 9.1.1.
+
+<!-- release-notes:zh-CN -->
+
+### 修复
+
+- Android 原子替换下载状态快照。即使保存时进程中断，下次启动仍可恢复上一次完整的任务列表。
+- Android 的 Debug 和 Release JNI 构建使用独立目录。一次 Gradle 调用构建多个变体时，各 AAR 会打入对应的原生库，Profile 使用 Release 库。
+- 可选 FFmpeg remux 插件将独立音轨和视频轨合并为 MP4 或 Matroska 时，按解码时间戳交错写包。
+- Apple RTSP 桥为请求读取设置截止时间，客户端暂时无法接收响应时会退避等待。HLS 首播仍需两个完整分片，源 GOP 需短于 2.5 秒。
+- iOS 核心框架隐藏 Rust 和 C 的内部符号，保留公开 Swift 接口。
+
+### 分发
+
+- GitHub Release 新增三个可单独下载的鸿蒙 HAR，分别提供核心 SDK、ArkUI 绑定和 ArkUI 控件，并随附 SHA-256 校验值。原生预览版面向 API 26+ 的 arm64 设备，包内版本为 `0.9.1-harmony.0`。
+- Android 原生 SDK 与 Compose 示例升级至 Gradle 9.9.2，使用 AGP 9.1.1。
+
 ## 0.12.0 - 2026-11-26
 
 <!-- release-notes:en -->

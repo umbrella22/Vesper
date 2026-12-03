@@ -9,6 +9,11 @@ use crate::release::{
 
 const FFMPEG_SOURCE_PREFIX: &str = "VesperPlayerOptionalPlugins-FFmpeg-";
 const FFMPEG_SOURCE_SUFFIX: &str = "-source.tar.xz";
+const HARMONY_HARS: [(&str, &str); 3] = [
+    ("vesper-player-kit.har", "Core HarmonyOS host kit"),
+    ("vesper-player-kit-arkui.har", "ArkUI binding"),
+    ("vesper-player-kit-arkui-ui.har", "Optional ArkUI controls"),
+];
 
 pub fn generate(
     root: &Path,
@@ -77,6 +82,9 @@ pub fn generate(
         download_base: download_base.as_deref(),
         release_channel: release_channel(tag),
         ffmpeg_source: &ffmpeg_source,
+        has_harmony_hars: HARMONY_HARS
+            .iter()
+            .all(|(name, _)| output_directory.join(name).is_file()),
         summaries: &summaries,
         contributors: &contributors,
     });
@@ -92,6 +100,7 @@ struct NotesInput<'a> {
     download_base: Option<&'a str>,
     release_channel: &'static str,
     ffmpeg_source: &'a str,
+    has_harmony_hars: bool,
     summaries: &'a ChangelogSummaries,
     contributors: &'a [String],
 }
@@ -373,7 +382,7 @@ fn render_notes(input: NotesInput<'_>) -> String {
     line(
         &mut output,
         &format!(
-            "VesperPlayerKit {} is a release for the Android and iOS mobile SDK bundles.",
+            "VesperPlayerKit {} provides prebuilt native mobile SDKs.",
             input.tag
         ),
     );
@@ -420,7 +429,7 @@ fn render_notes(input: NotesInput<'_>) -> String {
     line(
         &mut output,
         &format!(
-            "VesperPlayerKit {} 是 Android 与 iOS 移动端 SDK 二进制发布包。",
+            "VesperPlayerKit {} 提供原生移动端 SDK 二进制包。",
             input.tag
         ),
     );
@@ -533,6 +542,14 @@ fn render_notes(input: NotesInput<'_>) -> String {
         download(&mut output, input.download_base, asset, label);
     }
     blank(&mut output);
+    if input.has_harmony_hars {
+        line(&mut output, "### HarmonyOS native preview (API 26+, arm64)");
+        blank(&mut output);
+        for (asset, label) in HARMONY_HARS {
+            download(&mut output, input.download_base, asset, label);
+        }
+        blank(&mut output);
+    }
     line(&mut output, "### Checksums and Licensing");
     blank(&mut output);
     download(

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-03
+
+- Keep Rust and C implementation symbols private in the core framework while preserving the public Swift interface.
+- Bound socket reads and back off under write backpressure in the RTSP bridge.
+- Interleave separate audio and video tracks by decode timestamp in the optional FFmpeg remux plugin.
+
 ## 0.12.0 - 2026-11-26
 
 - Localize `VesperPlayerStage` text from `VesperPlayerKitUI` resources. The

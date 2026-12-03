@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-03
+
 ## 0.12.0 - 2026-11-26
 
 - Add an opt-in `VESPER_FLUTTER_IOS_LOCAL_KIT` environment variable for repository

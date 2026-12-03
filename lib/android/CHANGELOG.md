@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-03
+
+- Preserve the previous download state when a snapshot write is interrupted.
+- Package the matching Rust JNI library in Debug, Release, and Profile AARs during mixed-variant builds.
+- Interleave separate audio and video tracks by decode timestamp in the optional FFmpeg remux plugin.
 - Upgrade the Android SDK and Compose example builds to Gradle 9.9.2 with AGP 9.1.1.
 
 ## 0.12.0 - 2026-11-26

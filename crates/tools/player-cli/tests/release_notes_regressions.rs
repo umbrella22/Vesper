@@ -119,6 +119,31 @@ fn release_summaries_use_tagged_changelog_in_each_language() {
 }
 
 #[test]
+fn harmony_downloads_link_to_the_staged_preview_packages() {
+    let directory = fixture(CHANGELOG, "v0.6.2", true);
+    let root = directory.path();
+    assert!(generate(root, "v0.6.2").status.success());
+    let notes = fs::read_to_string(output_path(root)).expect("read notes without HARs");
+    assert!(!notes.contains(".har]"));
+
+    let artifacts = [
+        "vesper-player-kit.har",
+        "vesper-player-kit-arkui.har",
+        "vesper-player-kit-arkui-ui.har",
+    ];
+    for asset in artifacts {
+        fs::write(root.join("assets").join(asset), []).expect("stage HAR name fixture");
+    }
+    assert!(generate(root, "v0.6.2").status.success());
+    let notes = fs::read_to_string(output_path(root)).expect("read notes with HARs");
+    for asset in artifacts {
+        assert!(notes.contains(&format!(
+            "[{asset}](https://github.com/example/vesper/releases/download/v0.6.2/{asset})"
+        )));
+    }
+}
+
+#[test]
 fn first_prerelease_uses_its_exact_changelog_section() {
     let changelog = CHANGELOG.replace("## 0.6.2 -", "## 0.6.2-rc.1 -");
     let directory = fixture(&changelog, "v0.6.2-rc.1", false);
