@@ -9,7 +9,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/umbrella22/VesperPlayerKit.git",
-            exact: "0.12.1"
+            exact: "0.13.0"
         ),
     ],
     targets: [

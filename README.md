@@ -303,11 +303,11 @@ host capabilities.
 The package coordinates use the workspace release version.
 
 ```sh
-cargo install vesper-player-cli --version 0.12.1 --locked
+cargo install vesper-player-cli --version 0.13.0 --locked
 ```
 
 ```toml
-player-plugin = { package = "vesper-player-plugin", version = "=0.12.1" }
+player-plugin = { package = "vesper-player-plugin", version = "=0.13.0" }
 ```
 
 Native libraries built against earlier plugin interfaces require a rebuild and
@@ -683,7 +683,7 @@ generation tasks during their own Gradle / Xcode build.
 
 ## Current Status
 
-The workspace and package metadata identify the `0.12.1` product version.
+The workspace and package metadata identify the `0.13.0` product version.
 The HarmonyOS HARs use the independent preview version `0.9.1-harmony.0`.
 This checkout contains the native plugin candidate. The [changelog](CHANGELOG.md)
 records released behavior. The

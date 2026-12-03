@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-03
+
 <!-- release-notes:en -->
 
 - Build the Android and iOS FFmpeg runtimes from the signed FFmpeg 9.1 source archive.

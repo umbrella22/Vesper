@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-03
+
 - Use the shared FFmpeg 9.1 runtime for Android and iOS remuxing.
 
 ## 0.12.1 - 2026-12-03
