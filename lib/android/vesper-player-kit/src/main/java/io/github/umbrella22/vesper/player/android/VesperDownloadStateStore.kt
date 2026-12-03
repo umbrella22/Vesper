@@ -1,6 +1,9 @@
 package io.github.umbrella22.vesper.player.android
 
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -76,7 +79,6 @@ internal class VesperDownloadStateStore(private val file: File) : VesperDownload
                 file.delete()
                 return@runCatching
             }
-            file.parentFile?.mkdirs()
             val root =
                 JSONObject().apply {
                     put("version", 1)
@@ -87,8 +89,23 @@ internal class VesperDownloadStateStore(private val file: File) : VesperDownload
                         },
                     )
                 }
-            file.writeText(root.toString())
+            file.writeDownloadCheckpoint { it.write(root.toString().toByteArray(Charsets.UTF_8)) }
         }
+    }
+}
+
+internal fun File.writeDownloadCheckpoint(write: (FileOutputStream) -> Unit) {
+    val target = absoluteFile.toPath()
+    val directory = Files.createDirectories(target.parent)
+    val staging = Files.createTempFile(directory, target.fileName.toString(), ".tmp")
+    try {
+        FileOutputStream(staging.toFile()).use { output ->
+            write(output)
+            output.fd.sync()
+        }
+        Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        Files.deleteIfExists(staging)
     }
 }
 

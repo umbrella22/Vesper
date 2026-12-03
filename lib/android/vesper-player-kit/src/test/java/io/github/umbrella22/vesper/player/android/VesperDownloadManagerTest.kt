@@ -2,6 +2,7 @@ package io.github.umbrella22.vesper.player.android
 
 import java.io.BufferedReader
 import java.io.File
+import java.io.IOException
 import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -24,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -117,6 +119,38 @@ class VesperDownloadManagerTest {
             assertEquals(VesperPlayerSourceKind.Remote, restored?.source?.source?.kind)
             assertEquals(VesperPlayerSourceProtocol.Unknown, restored?.source?.source?.protocol)
             assertEquals(VesperDownloadContentFormat.Unknown, restored?.assetIndex?.contentFormat)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun downloadStateStoreRetainsLegacyCheckpointAfterInterruptedWriteAndCanSaveAgain() {
+        val directory = Files.createTempDirectory("vesper-download-checkpoint").toFile()
+        try {
+            val file = directory.resolve("download-state.json")
+            val legacy = """{"version":1,"tasks":[{"taskId":7,"assetId":"previous"}]}"""
+            file.writeText(legacy)
+            val store = VesperDownloadStateStore(file)
+            val task = requireNotNull(store.load()).tasks.single()
+            assertEquals("previous", task.assetId)
+
+            assertThrows(IOException::class.java) {
+                file.writeDownloadCheckpoint { output ->
+                    output.write("""{"version":1,"tasks":[""".toByteArray())
+                    throw IOException("interrupted checkpoint")
+                }
+            }
+            assertEquals(legacy, file.readText())
+            assertEquals(listOf(file), directory.listFiles()?.toList())
+
+            file.inputStream().use { previousReader ->
+                store.save(VesperDownloadSnapshot(listOf(task.copy(assetId = "next"))))
+                assertEquals(legacy, previousReader.bufferedReader().readText())
+            }
+            assertEquals("next", VesperDownloadStateStore(file).load()?.tasks?.single()?.assetId)
+            store.save(VesperDownloadSnapshot(emptyList()))
+            assertFalse(file.exists())
         } finally {
             directory.deleteRecursively()
         }

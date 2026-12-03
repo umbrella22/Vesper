@@ -298,6 +298,43 @@ fn ios_core_release_real_fixture_rejects_policy_drift() {
         "textual interface leaks private bridge declarations",
     );
 
+    let leaked_export = temporary.path().join("leaked export");
+    copy_release_fixture(&fixture, &leaked_export);
+    mutate_core_framework(
+        &leaked_export,
+        "VesperPlayerKit-ios-arm64.framework.zip",
+        "leaked-export-extract",
+        |framework| {
+            let source = temporary.path().join("bridge.c");
+            fs::write(&source, "void vesper_runtime_export_probe(void) {}\n")
+                .expect("write private bridge export");
+            run_checked(
+                Command::new("xcrun")
+                    .args([
+                        "--sdk",
+                        "iphoneos",
+                        "clang",
+                        "-target",
+                        "arm64-apple-ios17.0",
+                    ])
+                    .args([
+                        "-dynamiclib",
+                        "-install_name",
+                        "@rpath/VesperPlayerKit.framework/VesperPlayerKit",
+                    ])
+                    .arg(&source)
+                    .arg("-o")
+                    .arg(framework.join("VesperPlayerKit")),
+                "link framework with a private bridge export",
+            );
+        },
+    );
+    expect_core_failure(
+        &root,
+        &leaked_export,
+        "exports a private Rust or bridge symbol: _vesper_runtime_export_probe",
+    );
+
     let wrong_identity = temporary.path().join("wrong identity");
     copy_release_fixture(&fixture, &wrong_identity);
     mutate_core_framework(

@@ -3,6 +3,8 @@
 `.github/workflows/harmony-ci.yml` runs Rust/Python contracts on Ubuntu and
 builds preview artifacts on a GitHub-hosted `macos-15` arm64 runner. Relevant
 main-branch pushes, pull requests and manual dispatches trigger the workflow.
+Tagged mobile releases reuse it at the verified tag commit and attach the three
+standalone HARs with the other checksummed release files.
 Fork pull requests run contracts without access to the private SDK. The workflow
 does not publish to OHPM or create a Vesper GitHub Release.
 
@@ -74,6 +76,7 @@ into the preview.
 
 | Actions artifact | Content | Retention |
 | --- | --- | --- |
+| `VesperPlayerKit-harmony-arm64` | Three standalone Release HARs for ArkTS and ArkUI hosts | 30 days |
 | `harmony-preview-<run number>` | Three HARs, unsigned example, local-HAR example source, licenses, checksums and build evidence | 30 days |
 | `harmony-symbols-<run number>` | Two native debug-symbol files and identity/checksums | 30 days |
 | `harmony-build-evidence-<run number>` | Host/build logs, including failed builds | 14 days |

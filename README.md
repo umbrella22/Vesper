@@ -4,7 +4,7 @@
 
 # Vesper Player SDK
 
-<p align="center"><strong>Native-first playback for Android, iOS, Flutter, and Rust hosts.</strong></p>
+<p align="center"><strong>Native-first playback for Android, iOS, HarmonyOS (preview), Flutter, and Rust hosts.</strong></p>
 
 <p align="center">
   <a href="README.zh-CN.md">简体中文</a> ·
@@ -15,9 +15,9 @@
 Vesper is a native-first, multi-platform player SDK for applications that need
 real platform playback behavior without rebuilding every product feature from
 scratch on each target. Android playback runs through Media3 ExoPlayer, iOS
-playback runs through AVPlayer, desktop playback uses native Rust pipelines,
-and Flutter mobile apps consume the same capabilities through a federated
-plugin.
+playback runs through AVPlayer, and the HarmonyOS preview uses Media Kit
+AVPlayer. Flutter wraps the Android and iOS host kits. Rust desktop hosts use
+the desktop playback backend.
 
 The shared Rust layer keeps cross-platform semantics aligned: runtime contracts,
 timeline and live-DVR state, playback resilience, ABR policy, playlist
@@ -27,8 +27,9 @@ media stack integration, and platform-specific capability reporting.
 
 ## Product Boundary
 
-Vesper targets modern arm64 mobile platforms: Android API 26+ on `arm64-v8a`,
-and iOS 17+ on arm64 devices and Apple Silicon Simulator. This platform floor is
+The production mobile SDK targets Android API 26+ on `arm64-v8a` and iOS 17+
+on arm64 devices and Apple Silicon Simulator. The native HarmonyOS preview
+targets API 26+ arm64 phones and tablets. This platform floor is
 a product boundary, not a compatibility backlog; older mobile OS versions,
 32-bit Android, Intel Android ABIs, and Intel iOS Simulator are not planned.
 
@@ -49,6 +50,7 @@ lives in the [platform package guide](lib/README.md).
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Android Kotlin / Compose | [lib/android/README.md](lib/android/README.md)                                                                   | [examples/android-compose-host/README.md](examples/android-compose-host/README.md) | You are integrating the AAR modules directly in an Android app.                       |
 | iOS Swift / SwiftUI      | [lib/ios/VesperPlayerKit/README.md](lib/ios/VesperPlayerKit/README.md)                                           | [examples/ios-swift-host/README.md](examples/ios-swift-host/README.md)             | You are consuming the Swift Package or XCFramework from a UIKit / SwiftUI app.        |
+| HarmonyOS ArkTS / ArkUI (preview) | [HarmonyOS host kit](lib/harmony/README.md) | [ArkUI host example](examples/harmony-arkui-host/README.md) | Integrate the native core, XComponent binding or Stage controls from local HARs. |
 | Flutter                  | [lib/flutter/vesper_player/README.md](lib/flutter/vesper_player/README.md)                                       | [examples/flutter-host/README.md](examples/flutter-host/README.md)                 | You want one Dart API over Android and iOS today; desktop Flutter targets are paused. |
 | Flutter platform authors | [lib/flutter/vesper_player_platform_interface/README.md](lib/flutter/vesper_player_platform_interface/README.md) | [lib/flutter/vesper_player_ui/README.md](lib/flutter/vesper_player_ui/README.md)   | You are extending the federated plugin or adopting the optional Flutter UI package.   |
 | C / C++ via FFI          | [include/player_ffi.h](include/player_ffi.h)                                                                     | [examples/c-host/README.md](examples/c-host/README.md)                             | You need the generated C ABI from a native host or plugin runtime.                    |
@@ -56,8 +58,8 @@ lives in the [platform package guide](lib/README.md).
 
 ## What You Get
 
-- Native playback per platform: Media3 on Android, AVPlayer on iOS, and Rust
-  desktop backends.
+- Native playback through Android Media3, iOS AVPlayer, HarmonyOS Media Kit
+  AVPlayer (preview), and the Rust desktop backends.
 - Shared playback semantics for timeline, live edge, live DVR, track catalog,
   ABR, resilience policy, preload policy, and download orchestration.
 - Offline download planning for VOD HLS, static DASH, and FLV inputs, with
@@ -88,7 +90,7 @@ lives in the [platform package guide](lib/README.md).
   benchmark summaries are exposed by the host kits.
 - Generated, generation-checked C value handles for hosts that integrate through
   the FFI boundary.
-- Runnable host applications for Android, iOS, Flutter, desktop Rust, and C.
+- Runnable host applications for Android, iOS, HarmonyOS, Flutter, desktop Rust, and C.
 
 ## Capability Matrix
 
@@ -96,25 +98,25 @@ This is a coarse overview of the feature surface. Each platform README explains
 the exact behavior, fallback rules, and capability flags that host apps should
 check before exposing advanced controls.
 
-| Capability                 | Android (Media3)                  | iOS (AVPlayer)                             | Desktop Rust                                                                                                                                        | Flutter mobile                                       |
-| -------------------------- | --------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Local file                 | ✅                                | ✅                                         | ✅                                                                                                                                                  | ✅ Android / iOS                                     |
-| Progressive HTTP/HTTPS     | ✅                                | ✅                                         | ✅                                                                                                                                                  | ✅ Android / iOS                                     |
-| HLS (`.m3u8`)              | ✅                                | ✅                                         | ✅ FFmpeg demuxer, no desktop ABR switching yet                                                                                                     | ✅ Android / iOS                                     |
-| DASH (`.mpd`)              | ✅ native                         | ✅ DASH-to-HLS bridge for VOD / live fMP4  | ⚠️ backend-dependent FFmpeg demuxer                                                                                                                 | ✅ Android native / iOS bridge                       |
-| Live / DVR                 | ✅                                | ✅                                         | ✅                                                                                                                                                  | ✅ Android / iOS                                     |
-| Track selection            | ✅ video / audio / subtitles      | ✅ audio / subtitles                       | ✅                                                                                                                                                  | ✅ per-platform semantics                            |
-| External text subtitles    | ⚠️ SRT / WebVTT / SSA via Media3 | ⚠️ bounded SRT / WebVTT / SSA host overlay | ❌ not part of the experimental desktop contract                                                                                                    | ✅ Android / iOS channels                            |
-| ABR `constrained` policy   | ✅                                | ✅ HLS + DASH bridge variant catalogs      | ⚠️ policy DTO only for desktop FFmpeg HLS                                                                                                           | ✅ per-platform semantics                            |
-| ABR `fixedTrack` policy    | ✅ exact                          | ✅ best-effort HLS/DASH pinning on iOS 17+ | ⚠️ policy DTO only for desktop FFmpeg HLS                                                                                                           | ✅ per-platform semantics                            |
-| Resilience policy          | ✅                                | ✅                                         | ✅                                                                                                                                                  | ✅ Android / iOS                                     |
-| Preload budget             | ✅                                | ✅                                         | ⚠️ shared policy/planner only; `player-host-desktop` uses a noop executor today                                                                      | ✅ Android / iOS                                     |
-| Download manager           | ✅ VOD prepare + restore + export | ✅ VOD prepare + restore + export          | ✅ public `player-host-desktop::download` service                                                                                                   | ✅ Android / iOS                                     |
-| DRM direct playback        | ⚠️ Widevine native-direct integration; real-device gate pending | ⚠️ FairPlay native-direct integration; real-device gate pending | ⛔ not supported                                                                    | ⚠️ Android / iOS direct native paths only           |
-| Hardware decode probe      | `VesperDecoderBackend` | `VesperCodecSupport` | Experimental native-frame support varies by backend | Reflected through mobile capabilities |
-| Plugin startup diagnostics | Internal runtime diagnostics | Internal runtime diagnostics | Backend and plugin startup diagnostics | Exposed as create-result diagnostics where supported |
-| Performance diagnostics    | Host playback diagnostics | Host playback diagnostics | Host benchmark summaries | Host playback diagnostics |
-| Native audio processing    | ⚠️ optional fixed-block DSP on Media3 | ⛔ unavailable on direct AVPlayer | ⚠️ experimental plugin DSP | See platform-specific capabilities |
+| Capability                 | Android (Media3)                  | iOS (AVPlayer)                             | HarmonyOS native preview | Desktop Rust                                                                                                                                        | Flutter mobile                                       |
+| -------------------------- | --------------------------------- | ------------------------------------------ | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Local file                 | ✅                                | ✅                                         | Sandbox files | ✅                                                                                                                                                  | ✅ Android / iOS                                     |
+| Progressive HTTP/HTTPS     | ✅                                | ✅                                         | Range reads | ✅                                                                                                                                                  | ✅ Android / iOS                                     |
+| HLS (`.m3u8`)              | ✅                                | ✅                                         | Clear VOD and rolling live | ✅ FFmpeg demuxer, no desktop ABR switching yet                                                                                                     | ✅ Android / iOS                                     |
+| DASH (`.mpd`)              | ✅ native                         | ✅ DASH-to-HLS bridge for VOD / live fMP4  | Static single Period, H.264/AAC | ⚠️ backend-dependent FFmpeg demuxer                                                                                                                 | ✅ Android native / iOS bridge                       |
+| Live / DVR                 | ✅                                | ✅                                         | Rolling HLS, live seek unsupported | ✅                                                                                                                                                  | ✅ Android / iOS                                     |
+| Track selection            | ✅ video / audio / subtitles      | ✅ audio / subtitles                       | Native track catalog and external captions | ✅                                                                                                                                                  | ✅ per-platform semantics                            |
+| External text subtitles    | ⚠️ SRT / WebVTT / SSA via Media3 | ⚠️ bounded SRT / WebVTT / SSA host overlay | UTF-8 SRT / WebVTT | ❌ not part of the experimental desktop contract                                                                                                    | ✅ Android / iOS channels                            |
+| ABR `constrained` policy   | ✅                                | ✅ HLS + DASH bridge variant catalogs      | Native bitrate and resolution filters | ⚠️ policy DTO only for desktop FFmpeg HLS                                                                                                           | ✅ per-platform semantics                            |
+| ABR `fixedTrack` policy    | ✅ exact                          | ✅ best-effort HLS/DASH pinning on iOS 17+ | Selectable HLS video tracks | ⚠️ policy DTO only for desktop FFmpeg HLS                                                                                                           | ✅ per-platform semantics                            |
+| Resilience policy          | ✅                                | ✅                                         | Buffer hints and resource-request retries | ✅                                                                                                                                                  | ✅ Android / iOS                                     |
+| Preload budget             | ✅                                | ✅                                         | Progressive prefix and static SegmentBase DASH | ⚠️ shared policy/planner only; `player-host-desktop` uses a noop executor today                                                                      | ✅ Android / iOS                                     |
+| Download manager           | ✅ VOD prepare + restore + export | ✅ VOD prepare + restore + export          | Offline VOD and eligible exports | ✅ public `player-host-desktop::download` service                                                                                                   | ✅ Android / iOS                                     |
+| DRM direct playback        | ⚠️ Widevine native-direct integration; real-device gate pending | ⚠️ FairPlay native-direct integration; real-device gate pending | Outside preview | ⛔ not supported                                                                    | ⚠️ Android / iOS direct native paths only           |
+| Hardware decode probe      | `VesperDecoderBackend` | `VesperCodecSupport` | Capability query, actual decoder unknown | Experimental native-frame support varies by backend | Reflected through mobile capabilities |
+| Plugin startup diagnostics | Internal runtime diagnostics | Internal runtime diagnostics | Outside preview | Backend and plugin startup diagnostics | Exposed as create-result diagnostics where supported |
+| Performance diagnostics    | Host playback diagnostics | Host playback diagnostics | AVPlayer metrics and diagnostic reports | Host benchmark summaries | Host playback diagnostics |
+| Native audio processing    | ⚠️ optional fixed-block DSP on Media3 | ⛔ unavailable on direct AVPlayer | Outside preview | ⚠️ experimental plugin DSP | See platform-specific capabilities |
 
 Flutter support is mobile-only for now. Desktop Flutter targets are intentionally
 not shipped while the Flutter desktop integration model settles. Product UI
@@ -147,8 +149,9 @@ crates/      Rust workspace: shared core, runtime, FFI, backends, render, platfo
 lib/         Distributable platform integration layers; start with lib/README.md
   android/   Android AAR modules: core kit, external playback, FFmpeg runtime, Compose adapter, optional Compose UI
   ios/       VesperPlayerKit Swift Package / XCFramework project
+  harmony/   HarmonyOS preview HARs for the core, ArkUI binding and Stage controls
   flutter/   Federated Flutter packages: main API, platform packages, optional UI
-examples/    Runnable host apps for Android, iOS, Flutter, desktop Rust, and C
+examples/    Runnable host apps for Android, iOS, HarmonyOS, Flutter, desktop Rust, and C
 include/     Generated C headers: player_ffi.h and vesper_plugin.h
 plugins/     Vesper runtime plugin projects and artifact manifests
 templates/   Native Rust and C++17 plugin author scaffolds
@@ -364,7 +367,7 @@ the mobile host kits.
 ## Platform Packages
 
 The [platform package guide](lib/README.md) is the canonical package map. It
-lists every Android, iOS, and Flutter package, separates core, optional, and
+lists the Android, iOS, HarmonyOS, and Flutter packages, separates core, optional, and
 experimental surfaces, and includes the shared Stage UI gesture and integration
 contract.
 
@@ -420,6 +423,13 @@ The Flutter package family is published to pub.dev. SourceNormalizer and remux
 remain direct, opt-in dependencies and are not pulled in by `vesper_player`.
 
 ## Building From Source
+### HarmonyOS preview
+
+ArkTS apps use `@vesper/player-kit` with optional ArkUI binding and Stage
+packages. The [HarmonyOS host kit guide](lib/harmony/README.md) describes the
+Media Kit AVPlayer route and the supported source profiles. The
+[ArkUI example](examples/harmony-arkui-host/README.md) consumes the packaged HARs.
+
 
 Common verification commands are listed below. Platform-specific setup and
 toolchain notes live in the platform READMEs linked from [Start Here](#start-here).
@@ -634,6 +644,9 @@ run the separate physical-device gate and retain its provenance and XCResult:
   --development-team <TEAM_ID> \
   --output-directory /path/to/new-evidence-directory \
   --allow-provisioning-updates
+- HarmonyOS native preview for API 26+ arm64 includes `vesper-player-kit.har`,
+  `vesper-player-kit-arkui.har`, and `vesper-player-kit-arkui-ui.har`.
+  Use files from one tag with the [HAR integration guide](lib/harmony/TESTING.md#integrate-the-hars).
 ```
 
 See [`scripts/README.md`](scripts/README.md) for the retained evidence contract
@@ -691,3 +704,4 @@ Additional attribution and bundled-binary notes live in:
 
 - [NOTICE](NOTICE)
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+The HarmonyOS HARs use the independent preview version `0.9.1-harmony.0`.

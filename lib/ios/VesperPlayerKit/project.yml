@@ -83,6 +83,10 @@ targets:
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
         "ARCHS[sdk=macosx*]": arm64
         "EXCLUDED_ARCHS[sdk=macosx*]": x86_64
+      configs:
+        Release:
+          # Debug XCTest bundles call the shim directly to exercise ownership transfers.
+          GCC_SYMBOLS_PRIVATE_EXTERN: true
   VesperPlayerKit:
     type: framework
     platform: iOS
@@ -121,7 +125,7 @@ targets:
           - $(SRCROOT)/Artifacts/rust-player-ffi/$(PLATFORM_NAME)
         OTHER_LDFLAGS:
           - $(inherited)
-          - -lvesper_player_ffi_ios
+          - -Wl,-hidden-lvesper_player_ffi_ios
           - -lc++
     info:
       path: Sources/Generated-Info.plist

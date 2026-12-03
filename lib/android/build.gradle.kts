@@ -135,7 +135,6 @@ val vesperAndroidPluginRegistries =
 
 val vesperAndroidNativeLibraryEnvironmentVariables =
     mapOf(
-        "vesper-player-kit" to "VESPER_ANDROID_HOST_JNI_LIBS",
         "vesper-player-kit-decoder-mediacodec" to "VESPER_ANDROID_DECODER_JNI_LIBS",
         "vesper-player-kit-source-normalizer-ffmpeg" to
             "VESPER_ANDROID_SOURCE_NORMALIZER_JNI_LIBS",
@@ -170,12 +169,14 @@ subprojects {
     val verifyVesperNativeBinaryNames = tasks.register("verifyVesperNativeBinaryNames") {
         group = "verification"
         description = "Fails if Android packaging inputs contain Vesper-owned native libraries using libplayer_* names."
-        val nativeLibraryDirectory =
-            vesperAndroidNativeLibraryEnvironmentVariables[name]
-                ?.let { variable ->
-                    providers.environmentVariable(variable).orElse("src/main/jniLibs").get()
-                } ?: "src/main/jniLibs"
-        val nativeLibraries = fileTree(nativeLibraryDirectory) {
+        val nativeLibraryDirectories = if (project.name == "vesper-player-kit") {
+            val android = project.extensions.getByType(LibraryExtension::class.java)
+            listOf("debug", "release").flatMap { android.sourceSets.getByName(it).jniLibs.directories }
+        } else {
+            listOf(vesperAndroidNativeLibraryEnvironmentVariables[project.name]
+                ?.let { providers.environmentVariable(it).orNull } ?: "src/main/jniLibs")
+        }
+        val nativeLibraries = files(nativeLibraryDirectories).asFileTree.matching {
             include("**/*.so")
         }
         inputs.files(nativeLibraries)

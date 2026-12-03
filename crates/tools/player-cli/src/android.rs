@@ -52,6 +52,7 @@ const ANDROID_SAMPLE_APK_COMPRESSION_RATIO_FLOOR: u64 = 1024 * 1024;
 const PARENT_SUPERVISES_PROCESS_GROUP_ENV: &str = "VESPER_ANDROID_PARENT_SUPERVISES_PROCESS_GROUP";
 const PARENT_HOLDS_JNI_LOCK_ENV: &str = "VESPER_ANDROID_PARENT_HOLDS_JNI_LOCK";
 const HOST_JNI_STAGING_ENV: &str = "VESPER_ANDROID_HOST_JNI_LIBS";
+const HOST_DEBUG_JNI_STAGING_ENV: &str = "VESPER_ANDROID_HOST_DEBUG_JNI_LIBS";
 const DECODER_JNI_STAGING_ENV: &str = "VESPER_ANDROID_DECODER_JNI_LIBS";
 const SOURCE_NORMALIZER_JNI_STAGING_ENV: &str = "VESPER_ANDROID_SOURCE_NORMALIZER_JNI_LIBS";
 const SOURCE_NORMALIZER_ASSETS_STAGING_ENV: &str = "VESPER_ANDROID_SOURCE_NORMALIZER_ASSETS";
@@ -990,17 +991,36 @@ fn is_forbidden_android_runtime_library(name: &str) -> bool {
         .any(|prefix| name.starts_with(prefix))
 }
 
-fn parent_managed_jni_output(root: &Path) -> Result<Option<PathBuf>, AndroidError> {
-    let configured_output = env::var_os(HOST_JNI_STAGING_ENV);
+fn host_jni_parent(root: &Path, profile: &str) -> Result<PathBuf, AndroidError> {
+    let source = require_contained_directory(
+        root,
+        &root.join("lib/android/vesper-player-kit/src"),
+        "Android host source directory",
+    )?;
+    let parent = source.join(profile);
+    fs::create_dir_all(&parent).map_err(|error| {
+        AndroidError::storage(format!(
+            "failed to create Android {profile} JNI directory: {error}"
+        ))
+    })?;
+    require_contained_directory(root, &parent, "Android JNI output parent")
+}
+
+fn parent_managed_jni_output(
+    root: &Path,
+    profile: &str,
+    output_parent: &Path,
+) -> Result<Option<PathBuf>, AndroidError> {
+    let variable = if profile == "release" {
+        HOST_JNI_STAGING_ENV
+    } else {
+        HOST_DEBUG_JNI_STAGING_ENV
+    };
+    let configured_output = env::var_os(variable);
     let parent_lock_marker = env::var_os(PARENT_HOLDS_JNI_LOCK_ENV);
     match (configured_output, parent_lock_marker) {
         (None, None) => Ok(None),
         (Some(path), Some(marker)) if marker == OsStr::new("1") => {
-            let output_parent = require_contained_directory(
-                root,
-                &root.join("lib/android/vesper-player-kit/src/main"),
-                "Android JNI output parent",
-            )?;
             let output = require_contained_directory(
                 root,
                 Path::new(&path),
@@ -1010,19 +1030,19 @@ fn parent_managed_jni_output(root: &Path) -> Result<Option<PathBuf>, AndroidErro
                 .file_name()
                 .and_then(OsStr::to_str)
                 .is_some_and(|name| name.starts_with(".vesper-android-host-jni-stage-"));
-            if output.parent() != Some(output_parent.as_path()) || !has_expected_name {
+            if output.parent() != Some(output_parent) || !has_expected_name {
                 return Err(AndroidError::compatibility(format!(
-                    "{HOST_JNI_STAGING_ENV} must identify a parent-created host JNI staging directory directly under '{}'",
+                    "{variable} must identify a parent-created host JNI staging directory directly under '{}'",
                     output_parent.display()
                 )));
             }
             Ok(Some(output))
         }
         (Some(_), None) => Err(AndroidError::compatibility(format!(
-            "{HOST_JNI_STAGING_ENV} requires {PARENT_HOLDS_JNI_LOCK_ENV}=1"
+            "{variable} requires {PARENT_HOLDS_JNI_LOCK_ENV}=1"
         ))),
         (None, Some(_)) => Err(AndroidError::compatibility(format!(
-            "{PARENT_HOLDS_JNI_LOCK_ENV} requires {HOST_JNI_STAGING_ENV}"
+            "{PARENT_HOLDS_JNI_LOCK_ENV} requires {variable}"
         ))),
         (Some(_), Some(_)) => Err(AndroidError::compatibility(format!(
             "{PARENT_HOLDS_JNI_LOCK_ENV} must be exactly 1"
@@ -1036,11 +1056,17 @@ pub(crate) fn build_jni(
     requested_abis: &[String],
     output: &mut dyn Write,
 ) -> Result<(), AndroidError> {
-    let parent_managed_output = parent_managed_jni_output(root)?;
+    let profile = if profile == "release" {
+        "release"
+    } else {
+        "debug"
+    };
+    let output_parent = host_jni_parent(root, profile)?;
+    let parent_managed_output = parent_managed_jni_output(root, profile, &output_parent)?;
     let _build_lock = if parent_managed_output.is_some() {
         None
     } else {
-        Some(AndroidBuildLock::acquire(root, "jni")?)
+        Some(AndroidBuildLock::acquire(root, &format!("jni-{profile}"))?)
     };
     let selected_abis = resolve_selected_abis(requested_abis)?;
     let cargo_ndk = require_path_command(
@@ -1053,15 +1079,7 @@ pub(crate) fn build_jni(
     let sdk_root = android_sdk_root()?;
     let ndk_version = android_ndk_version();
     let ndk_root = resolve_ndk_root(&sdk_root, &ndk_version)?;
-    let output_path = match parent_managed_output {
-        Some(path) => path,
-        None => require_contained_directory(
-            root,
-            &root.join("lib/android/vesper-player-kit/src/main"),
-            "Android JNI output parent",
-        )?
-        .join("jniLibs"),
-    };
+    let output_path = parent_managed_output.unwrap_or_else(|| output_parent.join("jniLibs"));
     let target = GeneratedDirectoryTarget::preflight(root, output_path)?;
     let staging = tempfile::Builder::new()
         .prefix(".vesper-android-jni-stage-")
@@ -2401,7 +2419,8 @@ fn stage_release_transaction(
     cancellation: &external_process::InterruptDeferral,
 ) -> Result<Vec<String>, AndroidError> {
     let _aar_build_lock = AndroidBuildLock::acquire(root, "aar")?;
-    let _jni_build_lock = AndroidBuildLock::acquire(root, "jni")?;
+    let _release_jni_lock = AndroidBuildLock::acquire(root, "jni-release")?;
+    let _debug_jni_lock = AndroidBuildLock::acquire(root, "jni-debug")?;
     let release_stage = StagedGeneratedDirectory::new_external(
         output_directory,
         ".vesper-android-release-stage-",
@@ -3358,7 +3377,8 @@ fn build_aar_transaction(
     cancellation: &external_process::InterruptDeferral,
 ) -> Result<(), AndroidError> {
     let _aar_build_lock = AndroidBuildLock::acquire(root, "aar")?;
-    let _jni_build_lock = AndroidBuildLock::acquire(root, "jni")?;
+    let _release_jni_lock = AndroidBuildLock::acquire(root, "jni-release")?;
+    let _debug_jni_lock = AndroidBuildLock::acquire(root, "jni-debug")?;
     let ffmpeg_release_lock = maven
         .is_some()
         .then(|| AndroidFfmpegReleaseLock::load(root))
@@ -3391,12 +3411,16 @@ fn build_aar_stages(
     let fallback = root.join("examples/android-compose-host");
     let gradle = gradle::resolve(&project, Some(&fallback)).map_err(map_gradle_error)?;
     let gradle_user_home = gradle::service_home(&project);
-    let host_stage = StagedGeneratedDirectory::new(
-        root,
-        project.join("vesper-player-kit/src/main/jniLibs"),
-        ".vesper-android-host-jni-stage-",
-        "Android host JNI output",
-    )?;
+    let stage_host = |profile| {
+        StagedGeneratedDirectory::new(
+            root,
+            host_jni_parent(root, profile)?.join("jniLibs"),
+            ".vesper-android-host-jni-stage-",
+            "Android host JNI output",
+        )
+    };
+    let release_jni = stage_host("release")?;
+    let debug_jni = stage_host("debug")?;
 
     let mut tasks = vec![
         format!(":vesper-player-kit:{module_task}"),
@@ -3435,7 +3459,8 @@ fn build_aar_stages(
         .env("VESPER_CLI", vesper_cli)
         .env(PARENT_SUPERVISES_PROCESS_GROUP_ENV, "1")
         .env(PARENT_HOLDS_JNI_LOCK_ENV, "1")
-        .env(HOST_JNI_STAGING_ENV, host_stage.path())
+        .env(HOST_JNI_STAGING_ENV, release_jni.path())
+        .env(HOST_DEBUG_JNI_STAGING_ENV, debug_jni.path())
         .env("RUST_ANDROID_ABIS", &selected_abis_csv)
         .arg("-p")
         .arg(&project)
@@ -3462,9 +3487,34 @@ fn build_aar_stages(
         configure_optional_android_build_environment(&mut command, build, ffmpeg_release_lock);
     }
     require_success_in_deferral(&mut command, "Android AAR Gradle build", cancellation)?;
-    validate_staged_host_jni(&host_stage, &selected_abis)?;
-    let mut stages = Vec::with_capacity(if optional_build.is_some() { 12 } else { 1 });
-    stages.push(host_stage);
+    let mut stages = Vec::new();
+    // Aggregate and custom Gradle tasks may build either or both Rust profiles.
+    for (stage, required) in [
+        (
+            release_jni,
+            maven.is_some()
+                || module_task.contains("Release")
+                || module_task.contains("Profile")
+                || module_task == "assemble",
+        ),
+        (
+            debug_jni,
+            module_task.contains("Debug") || module_task == "assemble",
+        ),
+    ] {
+        let mut entries = fs::read_dir(stage.path()).map_err(|error| {
+            AndroidError::storage(format!("failed to inspect staged host JNI output: {error}"))
+        })?;
+        if required || entries.next().is_some() {
+            validate_staged_host_jni(&stage, &selected_abis)?;
+            stages.push(stage);
+        }
+    }
+    if stages.is_empty() {
+        return Err(AndroidError::conformance(
+            "Android AAR build did not stage required host JNI library",
+        ));
+    }
     if let Some(build) = optional_build {
         validate_required_staged_file(
             &build.external_relay,

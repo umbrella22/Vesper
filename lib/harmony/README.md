@@ -3,8 +3,9 @@
 The HarmonyOS preview provides native Media Kit AVPlayer playback with shared
 Rust source, sequence, DASH planning, download and lifecycle semantics. The
 candidate version is `0.9.1-harmony.0`, for API 26+ arm64 phones and tablets.
-The [artifact workflow](CI.md) builds three HARs, an unsigned example HAP and a
-portable example project with local HAR dependencies. The [testing guide](TESTING.md)
+The [artifact workflow](CI.md) builds three standalone HARs, an unsigned example HAP and a
+portable example project with local HAR dependencies. Tagged mobile release builds
+attach the three HARs individually and include them in `SHA256SUMS.txt`. The [testing guide](TESTING.md)
 covers downloading a build, device signing and diagnostic issue reports.
 OHPM publication is deferred; the [registry release process](RELEASING.md) covers
 later account/namespace setup and independent registry-consumer verification.

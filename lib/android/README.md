@@ -652,7 +652,7 @@ When building from source, the native library is produced by:
 ```
 
 Output is written to
-`lib/android/vesper-player-kit/src/main/jniLibs/<abi>/libvesper_player_android.so`.
+`lib/android/vesper-player-kit/src/<debug|release>/jniLibs/<abi>/libvesper_player_android.so`.
 Generated `.so` files are not committed to the repository.
 
 ## Runnable Sample

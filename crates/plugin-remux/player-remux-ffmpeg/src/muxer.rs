@@ -1,3 +1,5 @@
+use std::cmp::{self, Reverse};
+use std::collections::BinaryHeap;
 use std::ffi::CString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -337,6 +339,70 @@ struct InputRemuxState {
     path: PathBuf,
 }
 
+struct PendingPacket {
+    packet: ffmpeg::Packet,
+    input_index: usize,
+    time_base: Rational,
+}
+
+impl Ord for PendingPacket {
+    fn cmp(&self, other: &Self) -> cmp::Ordering {
+        // Timestamp repair supplies a DTS. Cross multiplication compares the two
+        // clocks exactly, including negative DTS, without rounding to microseconds.
+        let scaled = |p: &Self, denominator: i32| {
+            i128::from(p.packet.dts().unwrap_or_default())
+                * i128::from(p.time_base.numerator())
+                * i128::from(denominator)
+        };
+        scaled(self, other.time_base.denominator())
+            .cmp(&scaled(other, self.time_base.denominator()))
+            .then_with(|| self.input_index.cmp(&other.input_index))
+    }
+}
+
+impl PartialOrd for PendingPacket {
+    fn partial_cmp(&self, other: &Self) -> Option<cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for PendingPacket {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for PendingPacket {}
+
+impl InputRemuxState {
+    fn next_routed_packet(
+        &mut self,
+        input_index: usize,
+        progress: &dyn ProcessorProgress,
+    ) -> Result<Option<PendingPacket>, ProcessorError> {
+        while let Some(mut packet) = read_next_packet(&mut self.context, &self.path, progress)? {
+            let stream = packet.stream();
+            let Some((mapped, time_base)) =
+                packet_stream_route(&self.stream_mapping, &self.input_time_bases, stream)?
+            else {
+                continue;
+            };
+            let timestamps = self
+                .timestamp_state
+                .get_mut(stream)
+                .ok_or_else(|| unsupported_dynamic_stream(stream))?;
+            repair_packet_timestamps(&mut packet, timestamps)?;
+            packet.set_stream(mapped);
+            return Ok(Some(PendingPacket {
+                packet,
+                input_index,
+                time_base,
+            }));
+        }
+        Ok(None)
+    }
+}
+
 fn assembly_sources(input: &CompletedDownloadInfo) -> Result<Vec<AssemblySource>, ProcessorError> {
     validate_assembly_request(input)?;
     input
@@ -521,48 +587,45 @@ fn remux_sources(
     })?;
     progress.on_progress(0.05);
 
-    let input_count = input_states.len().max(1);
+    // Keep at most one routed packet per input. Refill only the input just written.
+    let input_count = input_states.len();
+    let mut pending = BinaryHeap::with_capacity(input_count);
     for (input_index, state) in input_states.iter_mut().enumerate() {
-        while let Some(mut packet) = read_next_packet(&mut state.context, &state.path, progress)? {
-            let input_stream_index = packet.stream();
-            let Some((mapped_stream_index, input_time_base)) = packet_stream_route(
-                &state.stream_mapping,
-                &state.input_time_bases,
-                input_stream_index,
-            )?
-            else {
-                continue;
-            };
-
-            let timestamp_state = state
-                .timestamp_state
-                .get_mut(input_stream_index)
-                .ok_or_else(|| unsupported_dynamic_stream(input_stream_index))?;
-            repair_packet_timestamps(&mut packet, timestamp_state)?;
-            let output_stream = output_context.stream(mapped_stream_index).ok_or_else(|| {
+        if let Some(next) = state.next_routed_packet(input_index, progress)? {
+            pending.push(Reverse(next));
+        }
+    }
+    while let Some(Reverse(next)) = pending.pop() {
+        check_cancelled(progress)?;
+        let state = &mut input_states[next.input_index];
+        let mut packet = next.packet;
+        let mapped = packet.stream();
+        let output_stream = output_context.stream(mapped).ok_or_else(|| {
+            FfmpegProcessorError::Remux(format!(
+                "missing mapped output stream index {mapped} for `{}`",
+                output_path.display()
+            ))
+            .into_processor_error()
+        })?;
+        packet.rescale_ts(next.time_base, output_stream.time_base());
+        packet.set_position(-1);
+        packet
+            .write_interleaved(&mut output_context)
+            .map_err(|error| {
                 FfmpegProcessorError::Remux(format!(
-                    "missing mapped output stream index {} for `{}`",
-                    mapped_stream_index,
+                    "failed to write packet from `{}` to `{}`: {error}",
+                    state.path.display(),
                     output_path.display()
                 ))
                 .into_processor_error()
             })?;
-
-            packet.rescale_ts(input_time_base, output_stream.time_base());
-            packet.set_position(-1);
-            packet.set_stream(mapped_stream_index);
-            packet
-                .write_interleaved(&mut output_context)
-                .map_err(|error| {
-                    FfmpegProcessorError::Remux(format!(
-                        "failed to write packet from `{}` to `{}`: {error}",
-                        state.path.display(),
-                        output_path.display()
-                    ))
-                    .into_processor_error()
-                })?;
+        if let Some(next) = state.next_routed_packet(next.input_index, progress)? {
+            pending.push(Reverse(next));
+        } else {
+            progress.on_progress(
+                0.05 + 0.9 * (input_count - pending.len()) as f32 / input_count as f32,
+            );
         }
-        progress.on_progress(0.05 + 0.9 * ((input_index + 1) as f32 / input_count as f32));
     }
 
     check_cancelled(progress)?;

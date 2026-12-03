@@ -19,10 +19,10 @@ val vesperCli = repoRoot.resolve("scripts/vesper")
 val androidTestJniLibsDir = layout.projectDirectory.dir("build/generated/androidTestJniLibs")
 val androidTestRegistryAssets = layout.buildDirectory.dir("generated/androidTestPluginRegistryAssets")
 val rustAndroidAbis = providers.gradleProperty("vesper.player.android.abis").orNull
-val hostJniLibraries =
-    providers
-        .environmentVariable("VESPER_ANDROID_HOST_JNI_LIBS")
-        .orElse("src/main/jniLibs")
+val debugJniLibraries = providers.environmentVariable("VESPER_ANDROID_HOST_DEBUG_JNI_LIBS")
+    .orElse("src/debug/jniLibs")
+val releaseJniLibraries = providers.environmentVariable("VESPER_ANDROID_HOST_JNI_LIBS")
+    .orElse("src/release/jniLibs")
 val extractsInstrumentationNativeLibraries =
     gradle.startParameter.taskNames.any { taskName ->
         taskName.contains("AndroidTest", ignoreCase = true) ||
@@ -39,6 +39,8 @@ val buildRustAndroidHostDebug = tasks.register<Exec>("buildRustAndroidHostDebug"
     description = "Builds debug Android JNI libraries for the Rust player host library."
     workingDir = repoRoot
     commandLine(vesperCli.absolutePath, "android", "jni", "debug")
+    outputs.dir(debugJniLibraries)
+    outputs.upToDateWhen { false }
     if (!rustAndroidAbis.isNullOrBlank()) {
         environment("RUST_ANDROID_ABIS", rustAndroidAbis)
     }
@@ -49,6 +51,8 @@ val buildRustAndroidHostRelease = tasks.register<Exec>("buildRustAndroidHostRele
     description = "Builds release Android JNI libraries for the Rust player host library."
     workingDir = repoRoot
     commandLine(vesperCli.absolutePath, "android", "jni", "release")
+    outputs.dir(releaseJniLibraries)
+    outputs.upToDateWhen { false }
     if (!rustAndroidAbis.isNullOrBlank()) {
         environment("RUST_ANDROID_ABIS", rustAndroidAbis)
     }
@@ -143,9 +147,12 @@ extensions.configure<LibraryExtension>("android") {
         jniLibs.useLegacyPackaging = extractsInstrumentationNativeLibraries
     }
 
-    sourceSets.getByName("main").jniLibs.directories.apply {
-        clear()
-        add(hostJniLibraries.get())
+    sourceSets.getByName("main").jniLibs.directories.clear()
+    for ((variant, libraries) in mapOf("debug" to debugJniLibraries, "release" to releaseJniLibraries, "profile" to releaseJniLibraries)) {
+        sourceSets.getByName(variant).jniLibs.directories.apply {
+            clear()
+            add(libraries.get())
+        }
     }
 
     sourceSets.getByName("androidTest").apply {
@@ -267,13 +274,6 @@ tasks.matching {
         (it.name.startsWith("generateProfile") && it.name.contains("Lint") && it.name.endsWith("Model"))
 }.configureEach {
     dependsOn(buildRustAndroidHostRelease)
-}
-
-buildRustAndroidHostRelease.configure {
-    mustRunAfter(tasks.matching { task ->
-        task.name == "mergeDebugJniLibFolders" ||
-            task.name == "mergeDebugAndroidTestJniLibFolders"
-    })
 }
 
 tasks.matching { task -> task.name == "verifyVesperNativeBinaryNames" }.configureEach {

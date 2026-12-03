@@ -1,14 +1,18 @@
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::ops::Range;
-use std::sync::{Arc, atomic::Ordering};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::{Phase, Shared};
 
 const REQUEST_DEADLINE: Duration = Duration::from_millis(800);
-const SOCKET_POLL: Duration = Duration::from_millis(100);
+const READ_POLL: Duration = Duration::from_millis(100);
+const NONBLOCKING_RETRY: Duration = Duration::from_millis(10);
 const MAX_HEADER_BYTES: usize = 8192;
 
 pub(crate) fn serve(
@@ -29,7 +33,7 @@ pub(crate) fn serve(
             }
             Ok(_) => (),
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                thread::sleep(Duration::from_millis(10))
+                thread::sleep(NONBLOCKING_RETRY)
             }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => (),
             Err(_) => {
@@ -50,6 +54,12 @@ fn would_poll(error: &io::Error) -> bool {
     )
 }
 
+fn configure_request_reader(socket: &TcpStream) -> io::Result<()> {
+    // An accepted socket can inherit the listener's nonblocking mode on Apple platforms.
+    socket.set_nonblocking(false)?;
+    socket.set_read_timeout(Some(READ_POLL))
+}
+
 fn read_headers(
     socket: &mut TcpStream,
     deadline: Instant,
@@ -57,10 +67,14 @@ fn read_headers(
 ) -> io::Result<Option<String>> {
     let mut header = Vec::new();
     let mut buffer = [0; 1024];
-    while header.len() < MAX_HEADER_BYTES
-        && Instant::now() < deadline
-        && !shared.closed.load(Ordering::Relaxed)
-    {
+    while header.len() < MAX_HEADER_BYTES && !shared.closed.load(Ordering::Relaxed) {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        if remaining < READ_POLL {
+            socket.set_read_timeout(Some(remaining))?;
+        }
         let previous = header.len();
         match socket.read(&mut buffer) {
             Ok(0) => break,
@@ -110,8 +124,7 @@ fn answer(
     prefix: &str,
     shared: &Shared,
 ) -> io::Result<()> {
-    socket.set_read_timeout(Some(SOCKET_POLL))?;
-    socket.set_write_timeout(Some(SOCKET_POLL))?;
+    configure_request_reader(socket)?;
     let deadline = Instant::now() + REQUEST_DEADLINE;
     let Some(headers) = read_headers(socket, deadline, shared)? else {
         return Ok(());
@@ -177,9 +190,11 @@ fn answer(
         bytes.len()
     );
     let deadline = Instant::now() + REQUEST_DEADLINE;
-    write_until(socket, header.as_bytes(), deadline, shared)?;
+    // A blocking send can keep making partial progress inside the kernel past the deadline.
+    socket.set_nonblocking(true)?;
+    write_until(socket, header.as_bytes(), deadline, &shared.closed)?;
     if !head {
-        write_until(socket, bytes, deadline, shared)?;
+        write_until(socket, bytes, deadline, &shared.closed)?;
     }
     Ok(())
 }
@@ -206,21 +221,75 @@ fn resource(name: &str, shared: &Shared) -> (&'static str, &'static str, Arc<[u8
 }
 
 fn write_until(
-    socket: &mut TcpStream,
+    socket: &mut impl Write,
     mut bytes: &[u8],
     deadline: Instant,
-    shared: &Shared,
+    closed: &AtomicBool,
 ) -> io::Result<()> {
     while !bytes.is_empty() {
-        if Instant::now() >= deadline || shared.closed.load(Ordering::Relaxed) {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() || closed.load(Ordering::Relaxed) {
             return Err(io::ErrorKind::TimedOut.into());
         }
         match socket.write(bytes) {
             Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
             Ok(count) => bytes = &bytes[count..],
-            Err(error) if would_poll(&error) => (),
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                thread::sleep(remaining.min(NONBLOCKING_RETRY));
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => (),
             Err(error) => return Err(error),
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn idle_client_waits_for_the_socket_timeout() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).expect("loopback listener");
+        let _client = TcpStream::connect(listener.local_addr().expect("address")).expect("client");
+        let (mut socket, _) = listener.accept().expect("accept");
+        socket.set_nonblocking(true).expect("inherited mode");
+        configure_request_reader(&socket).expect("client socket configuration");
+
+        let start = Instant::now();
+        let error = socket.read(&mut [0]).expect_err("idle read times out");
+        assert!(matches!(
+            error.kind(),
+            io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+        ));
+        assert!(
+            start.elapsed() >= READ_POLL / 2,
+            "idle read returned immediately"
+        );
+    }
+
+    #[test]
+    fn blocked_response_waits_between_attempts_until_the_deadline() {
+        #[derive(Default)]
+        struct BlockedWriter {
+            attempts: usize,
+        }
+        impl Write for BlockedWriter {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                self.attempts += 1;
+                Err(io::ErrorKind::WouldBlock.into())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let mut writer = BlockedWriter::default();
+        let deadline = Instant::now() + 3 * NONBLOCKING_RETRY;
+        let error = write_until(&mut writer, b"segment", deadline, &AtomicBool::new(false))
+            .expect_err("stalled response times out");
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert!(Instant::now() >= deadline);
+        assert!(writer.attempts <= 3, "{} write attempts", writer.attempts);
+    }
 }

@@ -12325,7 +12325,7 @@ printf 'new JNI artifact\n' > "$output/$abi/libvesper_player_android.so"
     fs::create_dir_all(&ndk).expect("create selected Android NDK");
     fs::write(ndk.join("source.properties"), "Pkg.Revision = 30.1.2\n")
         .expect("write Android NDK metadata");
-    let jni_libs = root.join("lib/android/vesper-player-kit/src/main/jniLibs");
+    let jni_libs = root.join("lib/android/vesper-player-kit/src/release/jniLibs");
     fs::create_dir_all(&jni_libs).expect("create previous Android JNI output");
     fs::write(jni_libs.join("stale.txt"), "stale\n").expect("write stale JNI output");
     let cargo_log = root.join("android-cargo.log");
@@ -12359,7 +12359,7 @@ printf 'new JNI artifact\n' > "$output/$abi/libvesper_player_android.so"
     );
     assert!(output.stderr.is_empty());
     let canonical_root = root.canonicalize().expect("resolve Android CLI root");
-    let canonical_jni = canonical_root.join("lib/android/vesper-player-kit/src/main/jniLibs");
+    let canonical_jni = canonical_root.join("lib/android/vesper-player-kit/src/release/jniLibs");
     assert_eq!(
         String::from_utf8(output.stdout).expect("UTF-8 Android JNI output"),
         format!(
@@ -12426,7 +12426,7 @@ exit 23
     let sdk = root.join("Android SDK");
     let ndk = root.join("Android NDK");
     fs::create_dir_all(&ndk).expect("create explicit Android NDK");
-    let jni_parent = root.join("lib/android/vesper-player-kit/src/main");
+    let jni_parent = root.join("lib/android/vesper-player-kit/src/release");
     let jni_libs = jni_parent.join("jniLibs");
     fs::create_dir_all(&jni_libs).expect("create previous Android JNI output");
     fs::write(jni_libs.join("previous.txt"), "previous\n")
@@ -12559,7 +12559,7 @@ printf 'canonical PATH tool\n' > "$output/$abi/libvesper_player_android.so"
     );
     assert_eq!(
         fs::read_to_string(root.join(
-            "lib/android/vesper-player-kit/src/main/jniLibs/arm64-v8a/libvesper_player_android.so"
+            "lib/android/vesper-player-kit/src/debug/jniLibs/arm64-v8a/libvesper_player_android.so"
         ))
         .expect("read Android JNI artifact built by relative PATH tool"),
         "canonical PATH tool\n"
@@ -12641,7 +12641,7 @@ while :; do /bin/sleep 1; done
     let sdk = root.join("Android SDK");
     let ndk = root.join("Android NDK");
     fs::create_dir_all(&ndk).expect("create explicit Android NDK");
-    let jni_parent = root.join("lib/android/vesper-player-kit/src/main");
+    let jni_parent = root.join("lib/android/vesper-player-kit/src/release");
     let jni_libs = jni_parent.join("jniLibs");
     fs::create_dir_all(&jni_libs).expect("create previous Android JNI output");
     fs::write(jni_libs.join("previous.txt"), "previous\n")
@@ -12750,7 +12750,7 @@ while :; do /bin/sleep 1; done
 #[test]
 fn android_jni_rejects_incomplete_or_untrusted_parent_staging_protocols() {
     let (_directory, root) = android_cli_fixture();
-    let output_parent = root.join("lib/android/vesper-player-kit/src/main");
+    let output_parent = root.join("lib/android/vesper-player-kit/src/release");
     let staged = output_parent.join(".vesper-android-host-jni-stage-fixture");
     let real_output = output_parent.join("jniLibs");
     fs::create_dir_all(&staged).expect("create parent-managed JNI stage fixture");
@@ -13170,7 +13170,7 @@ fn ios_bridge_sync_rejects_unacknowledged_public_api_removal() {
 #[test]
 fn android_aar_rejects_a_missing_host_jni_stage_without_replacing_previous_output() {
     let (_directory, root) = android_cli_fixture();
-    let host_output = root.join("lib/android/vesper-player-kit/src/main/jniLibs");
+    let host_output = root.join("lib/android/vesper-player-kit/src/release/jniLibs");
     fs::create_dir_all(&host_output).expect("create previous Android host JNI output");
     fs::write(host_output.join("previous.txt"), "previous host output\n")
         .expect("write previous Android host JNI output");
@@ -13260,7 +13260,7 @@ fn android_aar_rejects_non_artifact_tasks_before_starting_gradle() {
 #[test]
 fn android_aar_rejects_empty_optional_artifacts_without_replacing_previous_outputs() {
     let (_directory, root) = android_cli_fixture();
-    let host_output = root.join("lib/android/vesper-player-kit/src/main/jniLibs");
+    let host_output = root.join("lib/android/vesper-player-kit/src/release/jniLibs");
     fs::create_dir_all(&host_output).expect("create previous Android host JNI output");
     fs::write(host_output.join("previous.txt"), "previous host output\n")
         .expect("write previous Android host JNI output");
@@ -13367,7 +13367,7 @@ wait "$!"
     let sdk = root.join("Android SDK");
     let ndk = root.join("Android NDK");
     fs::create_dir_all(&ndk).expect("create explicit Android NDK");
-    let jni_libs = root.join("lib/android/vesper-player-kit/src/main/jniLibs");
+    let jni_libs = root.join("lib/android/vesper-player-kit/src/debug/jniLibs");
     fs::create_dir_all(&jni_libs).expect("create previous Android JNI output");
     fs::write(jni_libs.join("previous.txt"), "previous\n")
         .expect("write previous Android JNI output");
@@ -13761,7 +13761,7 @@ fn android_aar_optional_build_failure_preserves_all_previous_outputs() {
 fn android_aar_gradle_failure_preserves_all_previous_optional_outputs() {
     let (_directory, root) = android_cli_fixture();
     let outputs = prepare_android_optional_project_fixture(&root);
-    let host_output = root.join("lib/android/vesper-player-kit/src/main/jniLibs");
+    let host_output = root.join("lib/android/vesper-player-kit/src/release/jniLibs");
     fs::create_dir_all(&host_output).expect("create previous Android host JNI output");
     fs::write(host_output.join("previous.txt"), "previous host output\n")
         .expect("write previous Android host JNI output");
@@ -13779,7 +13779,7 @@ fn android_aar_gradle_failure_preserves_all_previous_optional_outputs() {
         "examples/android-compose-host",
         r#"#!/bin/sh
 "$VESPER_CLI" android jni release arm64-v8a --root "$ANDROID_NESTED_JNI_ROOT" >/dev/null || exit 91
-host_jni="${VESPER_ANDROID_HOST_JNI_LIBS:-$ANDROID_NESTED_JNI_ROOT/lib/android/vesper-player-kit/src/main/jniLibs}"
+host_jni="${VESPER_ANDROID_HOST_JNI_LIBS:-$ANDROID_NESTED_JNI_ROOT/lib/android/vesper-player-kit/src/release/jniLibs}"
 test -f "$host_jni/arm64-v8a/libvesper_player_android.so" || exit 92
 printf 'completed\n' > "$ANDROID_NESTED_JNI_COMPLETED"
 exit 23
@@ -13868,7 +13868,7 @@ fn android_aar_holds_the_jni_lock_until_staged_host_output_is_published() {
     use std::time::{Duration, Instant};
 
     let (_directory, root) = android_cli_fixture();
-    let host_output = root.join("lib/android/vesper-player-kit/src/main/jniLibs");
+    let host_output = root.join("lib/android/vesper-player-kit/src/release/jniLibs");
     fs::create_dir_all(&host_output).expect("create previous Android host JNI output");
     fs::write(host_output.join("previous.txt"), "previous host output\n")
         .expect("write previous Android host JNI output");
@@ -13909,7 +13909,7 @@ printf '%s host\n' "$profile" > "$output/arm64-v8a/libvesper_player_android.so"
         "lib/android",
         r#"#!/bin/sh
 "$VESPER_CLI" android jni release arm64-v8a --root "$ANDROID_NESTED_JNI_ROOT" || exit 91
-host_jni="${VESPER_ANDROID_HOST_JNI_LIBS:-$ANDROID_NESTED_JNI_ROOT/lib/android/vesper-player-kit/src/main/jniLibs}"
+host_jni="${VESPER_ANDROID_HOST_JNI_LIBS:-$ANDROID_NESTED_JNI_ROOT/lib/android/vesper-player-kit/src/release/jniLibs}"
 test -f "$host_jni/arm64-v8a/libvesper_player_android.so" || exit 92
 printf 'ready\n' > "$ANDROID_AAR_JNI_READY"
 while [ ! -f "$ANDROID_AAR_JNI_RELEASE" ]; do /bin/sleep 0.02; done
@@ -13982,7 +13982,7 @@ while [ ! -f "$ANDROID_AAR_JNI_RELEASE" ]; do /bin/sleep 0.02; done
     assert!(direct.stdout.is_empty());
     assert!(
         String::from_utf8_lossy(&direct.stderr)
-            .contains("another Android jni build is already active")
+            .contains("another Android jni-debug build is already active")
     );
     assert_eq!(
         aar_output.status.code(),
@@ -14280,7 +14280,7 @@ cat "$VESPER_ANDROID_SOURCE_NORMALIZER_ASSETS/vesper-source-normalizer-ffmpeg/pr
     assert!(log.contains("arg=:vesper-player-kit-external-playback:assembleFixture\n"));
     assert_eq!(
         fs::read_to_string(root.join(
-            "lib/android/vesper-player-kit/src/main/jniLibs/arm64-v8a/libvesper_player_android.so",
+            "lib/android/vesper-player-kit/src/release/jniLibs/arm64-v8a/libvesper_player_android.so",
         ),)
         .expect("read staged Android host JNI output"),
         "fixture host\n"

@@ -1,7 +1,7 @@
 # Platform Packages
 
 `lib/` is the distribution layer for Vesper's platform host kits and Flutter
-packages. It contains Kotlin, Swift, and Dart wrappers around the shared Rust
+packages. It contains Kotlin, Swift, ArkTS, and Dart wrappers around the shared Rust
 runtime. Rust crates live under [`../crates`](../crates/); no Rust crate belongs
 in this directory.
 
@@ -11,6 +11,7 @@ in this directory.
 Shared Rust runtime and models
   +-> JNI bridge -> Android host kit -> Media3 -> Android AARs
   +-> C / Swift bridge -> iOS host kit -> AVPlayer -> SwiftPM / XCFramework
+  +-> Node-API bridge -> HarmonyOS host kit -> Media Kit AVPlayer -> preview HARs
 
 Flutter Dart API
   +-> MethodChannel / EventChannel -> Android host kit
@@ -78,6 +79,23 @@ the other four are plugin frameworks. Remote application consumers should use
 the capability-level products above instead of wiring those seven targets.
 There is no aggregate umbrella product.
 
+### HarmonyOS preview
+
+The [HarmonyOS host kit](harmony/README.md) targets API 26+ arm64 phones and
+tablets. Media Kit AVPlayer renders to an ArkUI XComponent surface. ArkTS apps
+can consume the core alone or add the binding and controls.
+
+| Package | Release artifact | Role |
+| --- | --- | --- |
+| `@vesper/player-kit` | `vesper-player-kit.har` | Controller, source, download and diagnostic APIs with the arm64 native bridge |
+| `@vesper/player-kit-arkui` | `vesper-player-kit-arkui.har` | XComponent surface and lifecycle binding over the core |
+| `@vesper/player-kit-arkui-ui` | `vesper-player-kit-arkui-ui.har` | Optional Stage controls, settings and captions over the binding |
+
+Use HARs from the same build. Tagged mobile release builds attach all three
+files and list their hashes in `SHA256SUMS.txt`. The
+[local integration guide](harmony/TESTING.md#integrate-the-hars) shows the
+`file:` dependencies and root overrides for DevEco Studio.
+
 ### Flutter
 
 Flutter is a federated package family. The main package registers Android and
@@ -104,6 +122,7 @@ public models.
 | --- | --- | --- |
 | Android | API 26+, Kotlin 2.x | `arm64-v8a` |
 | iOS | iOS 17+, Xcode 16+ | arm64 device and Apple Silicon Simulator |
+| HarmonyOS (native preview) | API 26+ | arm64 phones and tablets |
 | Flutter | Dart 3.6+, Flutter 3.47.2+ | Android and iOS through the native host kits |
 
 Older mobile OS versions, 32-bit Android, Intel Android ABIs, and Intel iOS
@@ -111,7 +130,7 @@ Simulator are outside the current product boundary.
 
 ## Build and Release Entry Points
 
-Run platform packaging through the Rust `vesper` CLI from the repository root.
+Run these packaging commands from the repository root.
 Local Android commands use the selected Android project's cached Gradle
 distribution and service home; repository-root `.gradle/` state is not used.
 
@@ -127,6 +146,10 @@ VESPER_ANDROID_INCLUDE_OPTIONAL_PLUGINS=1 \
 ./scripts/vesper ios kit-xcframework
 ./scripts/vesper ios stage-release /tmp/vesper-ios-release
 ./scripts/vesper ios verify-release /tmp/vesper-ios-release --scope core
+
+# HarmonyOS preview HARs with the API 26 Command Line Tools
+python3 scripts/harmony/build-kit.py --tools "$VESPER_HARMONY_TOOLS" --offline
+python3 scripts/harmony/verify-artifacts.py --directory target/harmony-kit/dist
 
 # Flutter local development and publish staging
 ./scripts/vesper flutter local-overrides
@@ -146,15 +169,16 @@ composition, and gestures inside the player area:
 
 - Android: `vesper-player-kit-compose-ui`
 - iOS: `VesperPlayerKitUI`
+- HarmonyOS preview: `@vesper/player-kit-arkui-ui`
 - Flutter: `vesper_player_ui`
 
-`VesperPlayerStageSheet` reports five sheet destinations: menu, quality, audio,
+The Android, iOS, and Flutter `VesperPlayerStageSheet` APIs report five sheet destinations: menu, quality, audio,
 subtitle, and speed. The host supplies the actual sheet content and page-level
 business logic.
 
 ### Stage Skins
 
-All three optional UI modules accept `VesperPlayerStageSkin` with semantic icons,
+All four optional UI modules accept `VesperPlayerStageSkin` with semantic icons,
 colors, metrics, and platform-native custom icon content. Null/nil selects the
 Stage default. The [Stage skin contract](doc/stage-skins.md) covers
 the public button changes, standalone control scopes, and platform boundaries.
@@ -302,6 +326,14 @@ VesperPlayerStage(
 iOS receives the playback surface as `AnyView`; the host constructs that
 surface and retains controller lifecycle responsibility.
 
+### HarmonyOS Stage
+
+Retain one `VesperPlayerBinding` across layout or fullscreen changes. Use
+`VesperPlayerSurface` for a surface-only host or pass the binding to
+`VesperPlayerStage` for controls and settings. The host handles fullscreen
+window changes and retry requests. See the [ArkUI binding](harmony/vesper-player-kit-arkui/README.md)
+and [Stage controls](harmony/vesper-player-kit-arkui-ui/README.md).
+
 ### Flutter Stage
 
 Repository development first generates the package-family path overrides. This
@@ -361,5 +393,6 @@ gestures are required.
 
 Runnable integration examples live under
 [`../examples/android-compose-host`](../examples/android-compose-host),
-[`../examples/ios-swift-host`](../examples/ios-swift-host), and
+[`../examples/ios-swift-host`](../examples/ios-swift-host),
+[`../examples/harmony-arkui-host`](../examples/harmony-arkui-host), and
 [`../examples/flutter-host`](../examples/flutter-host).

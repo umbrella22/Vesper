@@ -33,6 +33,7 @@ jobs:
     name: Release Metadata and Lightweight Checks
     runs-on: ubuntu-latest
     outputs:
+      commit: ${{ steps.release-source.outputs.commit }}
       stable: ${{ steps.release-channel.outputs.stable }}
       prerelease: ${{ steps.release-channel.outputs.prerelease }}
 
@@ -52,6 +53,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-vesper-source-
 
       - name: Verify release tag is on main
+        id: release-source
         shell: bash
         run: |
           set -euo pipefail
@@ -62,6 +64,7 @@ jobs:
             echo "Release tag ${RELEASE_TAG} is not reachable from origin/main." >&2
             exit 1
           fi
+          echo "commit=$tag_commit" >> "$GITHUB_OUTPUT"
 
       - name: Set up Vesper CLI
         uses: ./.github/actions/setup-vesper-cli
@@ -454,6 +457,15 @@ jobs:
           path: release-assets/ios/*
           if-no-files-found: error
 
+  harmony-hars:
+    name: HarmonyOS preview HARs
+    needs: release-checks
+    uses: ./.github/workflows/harmony-ci.yml
+    with:
+      source_ref: ${{ needs.release-checks.outputs.commit }}
+    secrets:
+      HARMONY_SDK_TOKEN: ${{ secrets.HARMONY_SDK_TOKEN }}
+
   publish-release:
     name: Publish VesperPlayerKit Release
     runs-on: ubuntu-latest
@@ -464,6 +476,7 @@ jobs:
       - android-lib
       - android-samples
       - ios-lib
+      - harmony-hars
 
     steps:
       - name: Checkout
@@ -498,6 +511,7 @@ jobs:
       - name: Download VesperPlayerKit release bundles
         uses: actions/download-artifact@v8
         with:
+          pattern: VesperPlayerKit-*
           path: release-assets
           merge-multiple: true
 
@@ -515,7 +529,10 @@ jobs:
           set -euo pipefail
           cd release-assets
           shopt -s nullglob
-          release_payloads=( *.aar *.zip *.apk *.tar.xz )
+          for har in vesper-player-kit.har vesper-player-kit-arkui.har vesper-player-kit-arkui-ui.har; do
+            test -s "$har" || { echo "Missing HarmonyOS release asset: $har" >&2; exit 1; }
+          done
+          release_payloads=( *.aar *.har *.zip *.apk *.tar.xz )
           if (( ${#release_payloads[@]} == 0 )); then
             echo "No GitHub Release payloads were staged." >&2
             exit 1
@@ -540,6 +557,7 @@ jobs:
           shopt -s nullglob
           release_asset_paths=(
             release-assets/*.aar
+            release-assets/*.har
             release-assets/*.zip
             release-assets/*.apk
             release-assets/*.tar.xz
@@ -682,6 +700,7 @@ jobs:
           overwrite_files: true
           files: |
             release-assets/*.aar
+            release-assets/*.har
             release-assets/*.zip
             release-assets/*.apk
             release-assets/*.tar.xz
@@ -703,6 +722,7 @@ jobs:
           shopt -s nullglob
           release_asset_paths=(
             release-assets/*.aar
+            release-assets/*.har
             release-assets/*.zip
             release-assets/*.apk
             release-assets/*.tar.xz

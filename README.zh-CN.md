@@ -4,7 +4,7 @@
 
 # Vesper Player SDK
 
-<p align="center"><strong>面向 Android、iOS、Flutter 与 Rust 宿主的原生优先播放 SDK。</strong></p>
+<p align="center"><strong>面向 Android、iOS、HarmonyOS（鸿蒙预览版）、Flutter 与 Rust 宿主的原生优先播放 SDK。</strong></p>
 
 <p align="center">
   <a href="README.md">English</a> ·
@@ -14,8 +14,9 @@
 
 Vesper 是一个 native-first 的多平台播放器 SDK，面向需要真实平台播放体验、
 同时又不想在每个端重复实现产品能力的应用。Android 通过 Media3 ExoPlayer
-播放，iOS 通过 AVPlayer 播放，桌面端使用原生 Rust 播放管线，Flutter 移动端应用则
-通过 federated plugin 复用同一套能力。
+播放，iOS 通过 AVPlayer 播放。鸿蒙原生预览版使用 Media Kit AVPlayer，
+支持 HarmonyOS API 26+ 的 arm64 手机和平板。Flutter 移动端通过 federated
+plugin 接入 Android 和 iOS，Rust 桌面宿主使用桌面播放后端。
 
 共享 Rust 层负责对齐跨平台语义：runtime contract、timeline 与 live-DVR 状态、
 播放韧性策略、ABR policy、playlist 协调、preload 与 download 规划、DASH bridge，
@@ -39,6 +40,7 @@ Vesper 是一个 native-first 的多平台播放器 SDK，面向需要真实平�
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | Android Kotlin / Compose | [lib/android/README.md](lib/android/README.md)                                                                   | [examples/android-compose-host/README.md](examples/android-compose-host/README.md) | 直接在 Android app 中接入 AAR modules。                      |
 | iOS Swift / SwiftUI      | [lib/ios/VesperPlayerKit/README.md](lib/ios/VesperPlayerKit/README.md)                                           | [examples/ios-swift-host/README.md](examples/ios-swift-host/README.md)             | 在 UIKit / SwiftUI app 中消费 Swift Package 或 XCFramework。 |
+| HarmonyOS ArkTS / ArkUI（预览） | [鸿蒙原生包](lib/harmony/README.md) | [ArkUI 宿主示例](examples/harmony-arkui-host/README.md) | 通过 HAR 接入核心播放器、XComponent 绑定或 Stage 控件。 |
 | Flutter                  | [lib/flutter/vesper_player/README.md](lib/flutter/vesper_player/README.md)                                       | [examples/flutter-host/README.md](examples/flutter-host/README.md)                 | 当前用一套 Dart API 覆盖 Android / iOS；Flutter 桌面端暂缓。 |
 | Flutter 平台包作者       | [lib/flutter/vesper_player_platform_interface/README.md](lib/flutter/vesper_player_platform_interface/README.md) | [lib/flutter/vesper_player_ui/README.md](lib/flutter/vesper_player_ui/README.md)   | 需要扩展 federated plugin，或接入可选 Flutter UI package。   |
 | C / C++ via FFI          | [include/player_ffi.h](include/player_ffi.h)                                                                     | [examples/c-host/README.md](examples/c-host/README.md)                             | 需要从原生 host 或 plugin runtime 调用生成的 C ABI。         |
@@ -46,7 +48,7 @@ Vesper 是一个 native-first 的多平台播放器 SDK，面向需要真实平�
 
 ## 你会获得什么
 
-- 每个平台走原生播放路径：Android 使用 Media3，iOS 使用 AVPlayer，桌面端使用
+- 每个平台走原生播放路径：Android 使用 Media3，iOS 使用 AVPlayer，鸿蒙预览版使用 Media Kit AVPlayer，桌面端使用
   Rust backend。
 - timeline、live edge、live DVR、track catalog、ABR、resilience policy、preload
   policy 和 download orchestration 的共享语义。
@@ -64,32 +66,32 @@ Vesper 是一个 native-first 的多平台播放器 SDK，面向需要真实平�
 - Native AudioProcessor 支持保留音调与随速变调两种处理策略；WASM 仍只接收
   有界结构化事件，不接收媒体字节。
 - 面向 FFI host 的 generation-checked C value handles。
-- Android、iOS、Flutter、Desktop Rust 和 C 的可运行 host 示例。
+- Android、iOS、HarmonyOS、Flutter、Desktop Rust 和 C 的可运行 host 示例。
 
 ## 能力矩阵
 
 下面是粗粒度能力概览。每个平台 README 会说明更精确的行为、fallback 规则和 host app
 在暴露高级控制前应检查的 capability flags。
 
-| 能力                   | Android (Media3)                  | iOS (AVPlayer)                                | 桌面 Rust                                                                                                                             | Flutter 移动端                                  |
-| ---------------------- | --------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| 本地文件               | ✅                                | ✅                                            | ✅                                                                                                                                    | ✅ Android / iOS                                |
-| 渐进式 HTTP/HTTPS      | ✅                                | ✅                                            | ✅                                                                                                                                    | ✅ Android / iOS                                |
-| HLS (`.m3u8`)          | ✅                                | ✅                                            | ✅ FFmpeg demuxer，暂不支持桌面 ABR 切换                                                                                              | ✅ Android / iOS                                |
-| DASH (`.mpd`)          | ✅ 原生                           | ✅ 面向 VOD / live fMP4 的 DASH-to-HLS bridge | ⚠️ 取决于 backend 的 FFmpeg demuxer                                                                                                   | ✅ Android 原生 / iOS bridge                    |
-| 直播 / DVR             | ✅                                | ✅                                            | ✅                                                                                                                                    | ✅ Android / iOS                                |
-| 轨道选择               | ✅ 视频 / 音频 / 字幕             | ✅ 音频 / 字幕                                | ✅                                                                                                                                    | ✅ 遵循各平台语义                               |
-| 外部文本字幕           | ⚠️ Media3 SRT / WebVTT / SSA      | ⚠️ 有界 SRT / WebVTT / SSA 原生 overlay      | ❌ 不属于实验桌面契约                                                                                                                 | ✅ Android / iOS channel                        |
-| ABR `constrained` 策略 | ✅                                | ✅ HLS + DASH bridge 变体目录                 | ⚠️ 桌面 FFmpeg HLS 仅保留 policy DTO，不执行 ABR 切换                                                                                 | ✅ 遵循各平台语义                               |
-| ABR `fixedTrack` 策略  | ✅ 精确                           | ✅ iOS 15+ 上尽力进行 HLS/DASH 固定           | ⚠️ 桌面 FFmpeg HLS 仅保留 policy DTO，不执行 ABR 切换                                                                                 | ✅ 遵循各平台语义                               |
-| 韧性策略               | ✅                                | ✅                                            | ✅                                                                                                                                    | ✅ Android / iOS                                |
-| 预加载预算             | ✅                                | ✅                                            | ⚠️ 仅共享 policy / planner；`player-host-desktop` 当前仍是 noop executor，不做端到端 warmup                                             | ✅ Android / iOS                                |
-| 下载管理器             | ✅ VOD prepare + restore + export | ✅ VOD prepare + restore + export             | ✅ public `player-host-desktop::download` service                                                                                     | ✅ Android / iOS                                |
-| DRM 直接播放           | ✅ Media3 / Widevine              | ✅ AVPlayer / FairPlay                        | ⛔ 不支持                                                                                                                             | ✅ 仅 Android / iOS 原生路径                    |
-| 外部播放               | ✅ Cast / DLNA 可选               | ✅ AirPlay route picker                       | ❌                                                                                                                                    | ✅ Android Cast / DLNA、iOS AirPlay             |
-| 硬件解码探测           | `VesperDecoderBackend`            | `VesperCodecSupport`                          | macOS VideoToolbox native-frame 可选启用；Windows D3D11 roadmap；Linux 当前 software-only                                             | 通过移动端 capability 上报体现                  |
-| Plugin 启动诊断        | 内部 runtime diagnostics          | 内部 runtime diagnostics                      | macOS / Windows decoder diagnostics；macOS FrameProcessor chain；Linux 对已配置 plugin path 报告 unsupported diagnostics              | 在支持的平台通过 create-result diagnostics 暴露 |
-| Native 音频处理        | ⛔ Media3 直接路径                | ⛔ AVPlayer 直接路径                          | ⚠️ 实验 `AudioProcessor`，支持 preserve-pitch / follow-rate                                                                          | ⛔ 移动端未暴露                                 |
+| 能力                   | Android (Media3)                  | iOS (AVPlayer)                                | HarmonyOS 原生预览版 | 桌面 Rust                                                                                                                             | Flutter 移动端                                  |
+| ---------------------- | --------------------------------- | --------------------------------------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 本地文件               | ✅                                | ✅                                            | 沙箱文件 | ✅                                                                                                                                    | ✅ Android / iOS                                |
+| 渐进式 HTTP/HTTPS      | ✅                                | ✅                                            | Range 读取 | ✅                                                                                                                                    | ✅ Android / iOS                                |
+| HLS (`.m3u8`)          | ✅                                | ✅                                            | 未加密点播、滚动直播 | ✅ FFmpeg demuxer，暂不支持桌面 ABR 切换                                                                                              | ✅ Android / iOS                                |
+| DASH (`.mpd`)          | ✅ 原生                           | ✅ 面向 VOD / live fMP4 的 DASH-to-HLS bridge | 单 Period 静态 H.264/AAC | ⚠️ 取决于 backend 的 FFmpeg demuxer                                                                                                   | ✅ Android 原生 / iOS bridge                    |
+| 直播 / DVR             | ✅                                | ✅                                            | 滚动 HLS，暂不支持直播 seek | ✅                                                                                                                                    | ✅ Android / iOS                                |
+| 轨道选择               | ✅ 视频 / 音频 / 字幕             | ✅ 音频 / 字幕                                | 系统轨道目录、外挂字幕 | ✅                                                                                                                                    | ✅ 遵循各平台语义                               |
+| 外部文本字幕           | ⚠️ Media3 SRT / WebVTT / SSA      | ⚠️ 有界 SRT / WebVTT / SSA 原生 overlay      | UTF-8 SRT / WebVTT | ❌ 不属于实验桌面契约                                                                                                                 | ✅ Android / iOS channel                        |
+| ABR `constrained` 策略 | ✅                                | ✅ HLS + DASH bridge 变体目录                 | 系统码率和分辨率过滤 | ⚠️ 桌面 FFmpeg HLS 仅保留 policy DTO，不执行 ABR 切换                                                                                 | ✅ 遵循各平台语义                               |
+| ABR `fixedTrack` 策略  | ✅ 精确                           | ✅ iOS 15+ 上尽力进行 HLS/DASH 固定           | 系统提供可选 HLS 视频轨时支持 | ⚠️ 桌面 FFmpeg HLS 仅保留 policy DTO，不执行 ABR 切换                                                                                 | ✅ 遵循各平台语义                               |
+| 韧性策略               | ✅                                | ✅                                            | 缓冲参数和资源请求重试 | ✅                                                                                                                                    | ✅ Android / iOS                                |
+| 预加载预算             | ✅                                | ✅                                            | 渐进式前缀、静态 SegmentBase DASH | ⚠️ 仅共享 policy / planner；`player-host-desktop` 当前仍是 noop executor，不做端到端 warmup                                             | ✅ Android / iOS                                |
+| 下载管理器             | ✅ VOD prepare + restore + export | ✅ VOD prepare + restore + export             | 离线点播，按资源类型导出 | ✅ public `player-host-desktop::download` service                                                                                     | ✅ Android / iOS                                |
+| DRM 直接播放           | ✅ Media3 / Widevine              | ✅ AVPlayer / FairPlay                        | 未纳入预览版 | ⛔ 不支持                                                                                                                             | ✅ 仅 Android / iOS 原生路径                    |
+| 外部播放               | ✅ Cast / DLNA 可选               | ✅ AirPlay route picker                       | 未纳入预览版 | ❌                                                                                                                                    | ✅ Android Cast / DLNA、iOS AirPlay             |
+| 硬件解码探测           | `VesperDecoderBackend`            | `VesperCodecSupport`                          | 能力预检，实际解码器未知 | macOS VideoToolbox native-frame 可选启用；Windows D3D11 roadmap；Linux 当前 software-only                                             | 通过移动端 capability 上报体现                  |
+| Plugin 启动诊断        | 内部 runtime diagnostics          | 内部 runtime diagnostics                      | 未纳入预览版 | macOS / Windows decoder diagnostics；macOS FrameProcessor chain；Linux 对已配置 plugin path 报告 unsupported diagnostics              | 在支持的平台通过 create-result diagnostics 暴露 |
+| Native 音频处理        | ⛔ Media3 直接路径                | ⛔ AVPlayer 直接路径                          | 未纳入预览版 | ⚠️ 实验 `AudioProcessor`，支持 preserve-pitch / follow-rate                                                                          | ⛔ 移动端未暴露                                 |
 
 Flutter 当前仅覆盖移动端；Flutter 桌面端目标暂不随包发布。产品 UI
 应以运行时能力标记为准，而不是假设上表能力在每个后端上都可用。
@@ -101,8 +103,9 @@ crates/      Rust workspace：共享 core、runtime、FFI、backend、render 与
 lib/         可分发的平台集成层
   android/   Android AAR modules：core kit、external playback、FFmpeg runtime、Compose adapter、可选 Compose UI
   ios/       VesperPlayerKit Swift Package / XCFramework 项目
+  harmony/   鸿蒙原生预览版 HAR：核心包、ArkUI 绑定和 Stage 控件
   flutter/   Federated Flutter packages：主 API、平台包、可选 UI
-examples/    Android、iOS、Flutter、桌面 Rust 与 C 的可运行 host app
+examples/    Android、iOS、HarmonyOS、Flutter、桌面 Rust 与 C 的可运行 host app
 include/     生成的 C header：player_ffi.h
 scripts/     构建、打包、验证与发布辅助脚本
 third_party/ 仓库内置依赖与生成的预构建媒体库
@@ -272,6 +275,10 @@ Native 插件的 Cargo 依赖写法如下：
 [dependencies]
 player-plugin = { package = "vesper-player-plugin", version = "=0.12.0" }
 ```
+### HarmonyOS（鸿蒙原生预览版）
+
+ArkTS 应用可单独使用核心 HAR，也可加上 ArkUI 绑定和 Stage 控件。[鸿蒙宿主指南](lib/harmony/README.md)列出了预览版支持的媒体类型，[ArkUI 示例](examples/harmony-arkui-host/README.md)展示了三个包的用法。
+
 
 其中 `vesper-player-plugin` 是 crates.io 上的分发包名，依赖 key
 `player-plugin` 继续对应 Rust 中的 `player_plugin` import，因此现有源码不需要采用
@@ -436,6 +443,8 @@ OpenSSL。桌面 fallback 构建默认偏向 LGPL，但静态方式分发桌面�
 可重新链接材料，或等效的 LGPL 合规机制。
 
 在发布任何包含 FFmpeg 的 app 或 SDK 产物前，需要附上 FFmpeg 声明与许可文本，
+- 鸿蒙 API 26+ arm64 预览包包括 `vesper-player-kit.har`、`vesper-player-kit-arkui.har`
+  和 `vesper-player-kit-arkui-ui.har`。从同一 tag 获取所需 HAR，按[本地接入指南](lib/harmony/TESTING.md#integrate-the-hars)配置依赖。
 提供精确对应的 FFmpeg 源码与 configure flags，保留用户重新链接权利，并在
 打包 OpenSSL / libxml2 时同步跟踪它们的声明。发布检查清单与条目模板见
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
@@ -507,7 +516,7 @@ Release AAR / XCFramework 是完全打包的二进制产物。消费这些下载
 
 ## 当前状态
 
-当前源码与包元数据对应 `0.12.0`。Android、iOS、Flutter、plugin archive 与可选
+当前工作区版本为 `0.12.0`，鸿蒙 HAR 独立使用预览版本 `0.9.1-harmony.0`。Android、iOS、Flutter、plugin archive 与可选
 FFmpeg-backed 产物均具备面向现代 arm64 平台的受检发布路径；当前发布证据由
 `CURRENT-CHECKLIST.md` 维护。
 

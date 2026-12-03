@@ -47,12 +47,21 @@ on:
       - 'LICENSE'
       - 'THIRD_PARTY_NOTICES.md'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      source_ref:
+        description: Validated release commit to build
+        required: true
+        type: string
+    secrets:
+      HARMONY_SDK_TOKEN:
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: harmony-preview-${{ github.ref }}
+  group: harmony-preview-${{ github.workflow }}-${{ inputs.source_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -62,6 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_ref || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup-rust
       - uses: Swatinem/rust-cache@v2
@@ -86,6 +96,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_ref || github.sha }}
           persist-credentials: false
       - name: Require Apple Silicon
         run: test "$(uname -s)" = Darwin && test "$(uname -m)" = arm64
@@ -122,6 +133,16 @@ jobs:
           python3 scripts/harmony/ci-artifacts.py \
             --tools "$RUNNER_TEMP/harmony-command-line-tools" \
             --sdk-archive-sha256 "$sdk_sha"
+      - name: Upload verified standalone HarmonyOS HARs
+        uses: actions/upload-artifact@v7
+        with:
+          name: VesperPlayerKit-harmony-arm64
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            target/harmony-kit/dist/vesper-player-kit.har
+            target/harmony-kit/dist/vesper-player-kit-arkui.har
+            target/harmony-kit/dist/vesper-player-kit-arkui-ui.har
       - uses: actions/upload-artifact@v7
         with:
           name: harmony-preview-${{ github.run_number }}

@@ -517,6 +517,7 @@ fn validate_framework(
     )?;
     validate_macho_platform(&binary, slice, &expected.minimum_os)?;
     validate_binary_markers(&binary)?;
+    validate_framework_exports(&binary)?;
     validate_interfaces(framework, slice.interface_target)
 }
 
@@ -740,6 +741,46 @@ fn validate_binary_markers(binary: &Path) -> Result<(), IosError> {
                 binary.display()
             )));
         }
+    }
+    Ok(())
+}
+
+fn validate_framework_exports(binary: &Path) -> Result<(), IosError> {
+    let mut command = Command::new(configured_tool("XCRUN", "xcrun"));
+    command
+        .args(["llvm-objdump", "--macho", "--exports-trie"])
+        .arg(binary)
+        .stdin(Stdio::null());
+    let output = run_tool(&mut command, "VesperPlayerKit dynamic export inspection")?;
+    let table = std::str::from_utf8(&output)
+        .map_err(|error| IosError::conformance(format!("Invalid Mach-O export output: {error}")))?;
+    let mut found_exports = false;
+    for line in table.lines() {
+        let mut fields = line.split_ascii_whitespace();
+        let (Some(address), Some(symbol)) = (fields.next(), fields.next()) else {
+            continue;
+        };
+        if !address.starts_with("0x") && address != "[re-export]" {
+            continue;
+        }
+        found_exports = true;
+        // Mach-O adds one leading underscore to Rust v0 names and C entry points.
+        if symbol.starts_with("__R")
+            || symbol.starts_with("_player_ffi_")
+            || symbol.starts_with("_vesper_")
+            || symbol == "_rust_eh_personality"
+        {
+            return Err(IosError::conformance(format!(
+                "VesperPlayerKit exports a private Rust or bridge symbol: {symbol} ({})",
+                binary.display()
+            )));
+        }
+    }
+    if !found_exports {
+        return Err(IosError::conformance(format!(
+            "No Mach-O exports found: {}",
+            binary.display()
+        )));
     }
     Ok(())
 }

@@ -170,8 +170,26 @@ jobs:
       - name: Test Android bridge crates
         run: cargo test -p player-platform-android -p player-jni-android
 
-      - name: Build Android JNI libraries
-        run: ./scripts/vesper android jni release ${{ matrix.abi }}
+      - name: Verify native code in mixed-variant Android AARs
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle -p lib/android --parallel :vesper-player-kit:assembleRelease :vesper-player-kit:assembleDebug :vesper-player-kit:assembleProfile
+          check_dir=$(mktemp -d)
+          trap 'rm -rf "$check_dir"' EXIT
+          objcopy="$ANDROID_SDK_ROOT/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objcopy"
+          library=libvesper_player_android.so
+          for variant in release debug profile; do
+            profile=$variant
+            if [[ $variant == profile ]]; then profile=release; fi
+            aar="lib/android/vesper-player-kit/build/outputs/aar/vesper-player-kit-$variant.aar"
+            unzip -p "$aar" "jni/${{ matrix.abi }}/$library" > "$check_dir/$variant.so"
+            "$objcopy" -O binary --only-section=.text "$check_dir/$variant.so" "$check_dir/$variant.text"
+            "$objcopy" -O binary --only-section=.text "${CARGO_TARGET_DIR:-target}/aarch64-linux-android/$profile/$library" "$check_dir/expected.text"
+            test -s "$check_dir/$variant.text"
+            cmp "$check_dir/$variant.text" "$check_dir/expected.text"
+          done
+          ! cmp -s "$check_dir/release.text" "$check_dir/debug.text"
 
       - name: Stage complete Android release for raw AAR consumer
         run: |

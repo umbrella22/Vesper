@@ -372,6 +372,7 @@ mod tests {
                 .expect("long GOPs are discarded without poisoning the window")
             {
                 window.publish(segment, now).expect("segment");
+                assert_eq!(window.playlist().is_some(), window.next_sequence >= 2);
             }
         }
         let playlist = window.playlist().expect("playlist");

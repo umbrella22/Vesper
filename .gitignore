@@ -72,6 +72,8 @@ lib/android/vesper-player-kit-relay-ffmpeg/src/main/jniLibs/*
 lib/android/vesper-player-kit-compose/build/
 lib/android/vesper-player-kit-compose-ui/build/
 lib/android/vesper-player-kit/src/main/jniLibs/*
+lib/android/vesper-player-kit/src/debug/jniLibs/
+lib/android/vesper-player-kit/src/release/jniLibs/
 !lib/android/vesper-player-kit/src/main/jniLibs/.gitkeep
 lib/android/vesper-player-kit-software/src/main/jniLibs/*
 !lib/android/vesper-player-kit-software/src/main/jniLibs/.gitkeep

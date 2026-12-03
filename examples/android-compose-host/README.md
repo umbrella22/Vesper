@@ -121,7 +121,7 @@ imports should use `io.github.umbrella22.vesper.player.android` (plus
    ```
 
    Output is written to
-   `lib/android/vesper-player-kit/src/main/jniLibs/<abi>/libvesper_player_android.so`.
+   `lib/android/vesper-player-kit/src/<debug|release>/jniLibs/<abi>/libvesper_player_android.so`.
 
    If the script fails, install missing tooling:
 

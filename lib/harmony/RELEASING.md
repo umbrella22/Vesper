@@ -6,8 +6,9 @@ The preview distributes three API 26+ arm64 HARs in dependency order:
 `0.9.1-harmony.0`. The core includes Rust and Node-API libraries; the other two
 packages declare exact versioned dependencies.
 
-Preview distribution currently uses [CI artifacts](CI.md) and local HAR
-dependencies. Device feedback follows the [testing guide](TESTING.md). The
+Preview distribution uses [CI artifacts](CI.md) and local HAR dependencies.
+The tagged mobile release workflow attaches each HAR from the tag commit
+and includes its SHA-256 in the release checksum manifest. Device feedback follows the [testing guide](TESTING.md). The
 artifact workflow requires no OHPM account and performs no registry upload.
 The registry procedure below applies when publication is enabled separately.
 
