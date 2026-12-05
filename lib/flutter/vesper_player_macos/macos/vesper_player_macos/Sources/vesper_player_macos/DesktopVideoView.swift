@@ -165,6 +165,7 @@ final class DesktopVideoView: NSView {
         ]])
     }
 
+    private func metalTrace(_ line: String) { FileHandle.standardError.write(Data((line + "\n").utf8)) }
     private var debugDraws = 0
     private func drawPicture() {
         guard let picture, let screen = window?.screen, let display = currentDisplay,
@@ -172,7 +173,7 @@ final class DesktopVideoView: NSView {
               let queue = VideoDevice.shared.queue else { return }
         debugDraws += 1
         let sample = debugDraws == 1 || debugDraws % 90 == 0
-        if sample { print("Metal render attempt=\(debugDraws) generation=\(generation) size=\(metal.drawableSize) hidden=\(metal.isHidden)") }
+        if sample { metalTrace("Metal render attempt=\(debugDraws) generation=\(generation) size=\(metal.drawableSize) hidden=\(metal.isHidden)") }
         let extended = picture.hdr && screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1
         metal.wantsExtendedDynamicRangeContent = extended
         let format: MTLPixelFormat = extended ? .rgba16Float : .bgra8Unorm
@@ -182,8 +183,8 @@ final class DesktopVideoView: NSView {
         metal.colorspace = colorSpace
         guard let drawable = metal.nextDrawable(), let buffer = queue.makeCommandBuffer() else { return }
         if sample {
-            print("Metal drawable acquired id=\(drawable.drawableID)")
-            buffer.addCompletedHandler { completed in print("Metal buffer status=\(completed.status.rawValue) error=\(String(describing: completed.error))") }
+            metalTrace("Metal drawable acquired id=\(drawable.drawableID)")
+            buffer.addCompletedHandler { [weak self] completed in self?.metalTrace("Metal buffer status=\(completed.status.rawValue) error=\(String(describing: completed.error))") }
         }
         var source = picture.image
         if picture.hdr, #available(macOS 15.0, *) {
@@ -200,7 +201,7 @@ final class DesktopVideoView: NSView {
             let expected = generation
             drawable.addPresentedHandler { [weak self] drawable in
                 let time = drawable.presentedTime
-                if sample { print("Metal callback displayTime=\(time) now=\(CACurrentMediaTime())") }
+                if sample { self?.metalTrace("Metal callback displayTime=\(time) now=\(CACurrentMediaTime())") }
                 guard time > 0 else { return }
                 DispatchQueue.main.async {
                     guard let self, expected == self.generation, self.presentedState != state,
