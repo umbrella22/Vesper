@@ -151,7 +151,6 @@ pub enum DesktopUiTimelineKind {
     LiveDvr,
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[cfg(test)]
 #[allow(dead_code)]
 impl DesktopUiTimelineKind {
@@ -172,7 +171,6 @@ impl DesktopUiTimelineKind {
     }
 }
 
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[derive(Debug, Clone)]
 #[cfg(test)]
 #[allow(dead_code)]
