@@ -464,9 +464,10 @@ Flutter is a federated plugin family:
 - `vesper_player_ui`: optional Flutter controls and player stage widgets.
 
 The main Flutter package registers Android and iOS. Desktop apps add an
-implementation directly and supply libmpv. The macOS package includes a
-universal SwiftPM bridge when staged. Linux and Windows build their bridge
-from the SDK checkout or supply a compatible binary. Flutter Web and Flutter
+implementation directly and supply libmpv. The macOS package on pub.dev includes a
+universal SwiftPM bridge. Linux and Windows build their bridge from the matching
+SDK Git tag or supply a compatible binary. The [desktop installation example](lib/flutter/vesper_player/README.md#desktop-playback)
+lists the dependencies for each platform. Flutter Web and Flutter
 HarmonyOS have no playback adapter. See the
 [Flutter support matrix](lib/flutter/vesper_player/README.md#platform-support).
 

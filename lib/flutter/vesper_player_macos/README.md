@@ -2,8 +2,8 @@
 
 This experimental federated implementation lets a Flutter macOS app use
 `VesperPlayerController` and `VesperPlayerView` with the desktop libmpv
-runtime. Add the local `vesper_player_macos` package as a direct dependency
-alongside the checkout's `vesper_player`. Flutter registers both its Dart
+runtime. Add `vesper_player_macos` and `vesper_player` from pub.dev as direct
+dependencies at the same release version. Flutter registers both its Dart
 adapter and its Swift plugin automatically.
 
 The player accepts local video paths, file URLs and clear HTTP(S) video URLs.
@@ -177,12 +177,12 @@ script builds only Vesper code.
 
 ## Consume the preview from another app
 
-Add both `vesper_player` and `vesper_player_macos` as direct dependencies.
-For a local rehearsal, stage the packages and point the app's root
+Run `flutter pub get` with the [desktop dependencies](../vesper_player/README.md#desktop-playback).
+SwiftPM embeds the universal Vesper bridge included in the hosted macOS package.
+For SDK development, stage the packages and point the app's root
 `pubspec_overrides.yaml` at the matching staged directories for those two
 packages, `vesper_player_platform_interface`, `vesper_player_android` and
-`vesper_player_ios`. SwiftPM embeds the Vesper bridge from the ZIP in the macOS
-package. A staged consumer needs Flutter and Xcode to build its app.
+`vesper_player_ios`.
 
 For a sandboxed host, embed your libmpv as
 `Contents/Frameworks/libmpv.2.dylib`, relocate its non-system library
@@ -206,8 +206,8 @@ displayed in its own window to verify subtitle rendering, switching and hiding.
 ./scripts/flutter/verify-macos-consumer.sh /tmp/vesper-flutter-preview
 ```
 
-Use matching versions of the controller, platform interface and macOS adapter.
-For the first pub.dev release, follow the [package publication steps](../../../scripts/README.md#flutter-pub-publishing).
+To run the same consumer against pub.dev, pass `--hosted` and the published
+version to `verify-macos-consumer.sh`.
 
 ## Windowed integration tests
 

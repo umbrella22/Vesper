@@ -6,6 +6,12 @@ texture displays the picture under Flutter controls. Video pixels stay inside
 the native renderer. Source replacement keeps the player texture and cancels
 commands belonging to the previous source.
 
+## Use the release in a Flutter app
+
+Add `vesper_player` from pub.dev and `vesper_player_desktop` from the matching
+Git tag. The [desktop installation example](../vesper_player/README.md#desktop-playback)
+shows both the tag and the package path. Run `flutter pub get` in the app.
+
 ## Run from the SDK checkout
 
 Add the local package to a Flutter desktop host and resolve the controller and
@@ -27,7 +33,9 @@ dependency_overrides:
     path: ../rust-player-sdk/lib/flutter/vesper_player_ios
 ```
 
-Run `flutter pub get` and build the host with `flutter build linux` or
+## Native build and runtime
+
+After `flutter pub get`, build the host with `flutter build linux` or
 `flutter build windows`. CMake builds the release Rust bridge with the
 workspace toolchain and bundles it beside the executable on Windows or under
 `lib/` in the Linux bundle. A build that stages the Rust bridge separately can

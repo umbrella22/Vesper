@@ -295,8 +295,9 @@ Flutter 是 federated plugin family：
 - `vesper_player_ui`：可选 Flutter 控件与 player stage widgets。
 
 Flutter 主包默认注册 Android 和 iOS。桌面宿主显式依赖对应插件，并提供 libmpv。
-macOS 预览打包时包含双架构 SwiftPM 桥接库。Linux 和 Windows 可以从 SDK 源码构建桥接库，
-也可以由宿主提供匹配的二进制。Flutter Web 和 Flutter 鸿蒙尚无播放适配器。各项能力见
+macOS 从 pub.dev 获取预览包，包内包含双架构 SwiftPM 桥接库。Linux 和 Windows 从同版本的
+SDK Git 标签构建桥接库，也可以由宿主提供匹配的二进制。三个桌面平台的依赖写法见
+[桌面安装示例](lib/flutter/vesper_player/README.md#desktop-playback)。Flutter Web 和 Flutter 鸿蒙尚无播放适配器。各项能力见
 [Flutter 平台对照表](lib/flutter/vesper_player/README.md#platform-support)。
 
 ## 从源码构建
