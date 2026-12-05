@@ -2,6 +2,7 @@ import Cocoa
 import FlutterMacOS
 import ScreenCaptureKit
 import Vision
+import Metal
 
 /// Coordinates of the active CAMetalLayer inside an own-window capture, in points from its top left.
 private func videoRect(in view: NSView, window: NSWindow) -> CGRect? {
@@ -21,6 +22,13 @@ private func videoRect(in view: NSView, window: NSWindow) -> CGRect? {
 /// Installed only in the generated consumer. Capture this app's ordinary window,
 /// including its native Metal surface, and return the text visible in the video.
 func registerSubtitleWindowProbe(_ window: NSWindow, _ messenger: FlutterBinaryMessenger) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+        let gpu = MTLCreateSystemDefaultDevice()?.name ?? "none"
+        let text = "Window visible=\(window.isVisible) occlusion=\(window.occlusionState.rawValue) " +
+            "screens=\(NSScreen.screens.count) screen=\(window.screen != nil) " +
+            "active=\(NSApp.isActive) gpu=\(gpu) size=\(window.frame.size)\n"
+        FileHandle.standardError.write(Data(text.utf8))
+    }
     let channel = FlutterMethodChannel(name: "vesper.preview/window", binaryMessenger: messenger)
     channel.setMethodCallHandler { [weak window] call, reply in
         guard ["visibleWords", "capturePNG"].contains(call.method) else { reply(FlutterMethodNotImplemented); return }

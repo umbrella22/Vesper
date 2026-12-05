@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
 Future<void> verifyReleasePlayback() async {
   final directory = await Directory.systemTemp.createTemp('vesper-release-');
   VesperPlayerController? controller;
+  Timer? monitor;
   try {
     const fixture = String.fromEnvironment(
       'VESPER_RELEASE_FIXTURE',
@@ -31,16 +33,34 @@ Future<void> verifyReleasePlayback() async {
     final player = controller = await VesperPlayerController.create(
       initialSource: VesperPlayerSource.local(uri: file.uri.toString()),
     );
+    stdout.writeln('Created playback controller.');
+    monitor = Timer.periodic(const Duration(seconds: 4), (_) {
+      final snap = player.snapshot;
+      stdout.writeln(
+        'state=${snap.playbackState} pos=${snap.timeline.positionMs} '
+        'surface=${snap.hasVideoSurface} picture=${snap.videoPresentation?.displayWidth} '
+        'frame=${snap.playbackDiagnostics?.firstFrame?.kind} '
+        'volume=${snap.volume} muted=${snap.muted} error=${snap.lastError?.message}',
+      );
+    });
     runApp(
       Directionality(
         textDirection: TextDirection.ltr,
         child: VesperPlayerView(controller: player),
       ),
     );
+    stdout.writeln("Starting player.setMuted(true)");
     await player.setMuted(true);
+    stdout.writeln("Completed player.setMuted(true)");
+    stdout.writeln("Starting player.setVolume(0.37)");
     await player.setVolume(0.37);
+    stdout.writeln("Completed player.setVolume(0.37)");
+    stdout.writeln("Starting player.initialize()");
     await player.initialize();
+    stdout.writeln("Completed player.initialize()");
+    stdout.writeln("Starting player.play()");
     await player.play();
+    stdout.writeln("Completed player.play()");
     final expectedFrame = Platform.isMacOS
         ? VesperFirstFrameObservationKind.metalDrawablePresented
         : VesperFirstFrameObservationKind.flutterTextureAcquired;
@@ -66,6 +86,7 @@ Future<void> verifyReleasePlayback() async {
       '${expectedFrame.name}, session volume 0.37 retained after unmute.',
     );
   } finally {
+    monitor?.cancel();
     await controller?.dispose();
     await directory.delete(recursive: true);
   }
