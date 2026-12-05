@@ -62,8 +62,9 @@ Future<void> verifyReleasePlayback() async {
               final red = rgba.getUint8(offset);
               final green = rgba.getUint8(offset + 1);
               final blue = rgba.getUint8(offset + 2);
-              if ((red - green).abs() > 40 || (green - blue).abs() > 40)
+              if ((red - green).abs() > 40 || (green - blue).abs() > 40) {
                 saturated++;
+              }
               sampled++;
             }
           }
