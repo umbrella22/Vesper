@@ -40,6 +40,8 @@ jobs:
       - name: Build universal SwiftPM bridge
         run: ./scripts/flutter/build-macos-bridge.sh
       - name: Validate pub packages and run a fresh macOS consumer
+        env:
+          VESPER_MACOS_CAPTURE_WINDOW: "true"
         run: |
           stage="$RUNNER_TEMP/vesper-flutter-preview-packages"
           ./scripts/vesper flutter pub-dry-run "$stage" --include-macos

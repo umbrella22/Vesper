@@ -41,7 +41,9 @@ For each source load, `snapshot.playbackDiagnostics.firstFrame` and
 `VesperPlayerFirstFrameEvent` report `metalDrawablePresented` when Metal
 confirms the first video drawable reached the display. The elapsed time starts
 at the native open and includes time waiting for a view to attach. Reattaching
-the view preserves this observation. Selecting a source starts a new epoch.
+the view preserves this observation. Selecting a source starts a new epoch. On virtual displays that report a zero
+Metal presentation timestamp, playback can advance while this observation remains
+absent. Use the playback state and timeline for transport controls.
 
 ## Playback headers and external subtitles
 

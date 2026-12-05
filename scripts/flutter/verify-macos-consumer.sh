@@ -116,7 +116,9 @@ else
   done
 fi
 flutter analyze --no-pub
-flutter build macos --release --no-pub
+# Hosted paravirtual GPUs can deliver a visible window without Metal presentation timestamps.
+observation="--dart-define=VESPER_MACOS_CAPTURE_WINDOW=${VESPER_MACOS_CAPTURE_WINDOW:-false}"
+flutter build macos --release --no-pub "$observation"
 app="build/macos/Build/Products/Release/vesper_preview_consumer.app"
 embedded="$app/Contents/Frameworks/VesperDesktop.framework/VesperDesktop"
 test -f "$app/Contents/Frameworks/libmpv.2.dylib"
@@ -153,7 +155,7 @@ for arch in $(lipo -archs "$embedded"); do
   echo "Embedded VesperDesktop ($arch) matches the package archive: $actual"
 done
 "$app/Contents/MacOS/vesper_preview_consumer"
-flutter test --no-pub -d macos --reporter expanded \
+flutter test --no-pub -d macos --reporter expanded "$observation" \
   --dart-define=VESPER_MACOS_WINDOW_OCR=true \
   --dart-define=VESPER_MACOS_TRACK_FIXTURE=asset:assets/tracks.mkv \
   --dart-define=VESPER_MACOS_DASH_FIXTURE=asset:assets/dash-video.mp4 \

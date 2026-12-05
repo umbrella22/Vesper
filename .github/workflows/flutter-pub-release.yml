@@ -177,4 +177,6 @@ jobs:
           cache: true
       - run: brew install ffmpeg mpv
       - name: Test a clean app using the tagged pub.dev packages
+        env:
+          VESPER_MACOS_CAPTURE_WINDOW: "true"
         run: ./scripts/flutter/verify-macos-consumer.sh --hosted "${RELEASE_TAG#v}"

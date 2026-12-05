@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+// Apple paravirtual GPUs may present pixels while all drawable timestamps are zero.
+const captureMacosWindow = bool.fromEnvironment('VESPER_MACOS_CAPTURE_WINDOW');
+
 const macosTrackFixture = String.fromEnvironment('VESPER_MACOS_TRACK_FIXTURE');
 
 /// A sandboxed consumer can supply its own bundled fixture as an asset.

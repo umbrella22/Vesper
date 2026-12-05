@@ -128,24 +128,32 @@ void main() {
       await controller.setPlaybackRate(1.25);
       await controller.play();
       await waitFor(() => controller.snapshot.timeline.positionMs > 0);
-      await waitFor(
-        () => controller.snapshot.hdrOutput?.state == VesperHdrOutputState.sdr,
-      );
-      await waitFor(() => firstFrames.isNotEmpty);
-      final first = firstFrames.single;
-      expect(
-        first.kind,
-        VesperFirstFrameObservationKind.metalDrawablePresented,
-      );
-      expect(
-        first.playbackEpoch,
-        controller.snapshot.playbackDiagnostics!.playbackEpoch,
-      );
-      expect(first.elapsedSinceLoadStartMs, greaterThanOrEqualTo(0));
-      expect(
-        controller.snapshot.playbackDiagnostics!.firstFrame!.toMap(),
-        first.toMap(),
-      );
+      final initialEpoch =
+          controller.snapshot.playbackDiagnostics!.playbackEpoch;
+      VesperFirstFrameObservation? first;
+      if (captureMacosWindow) {
+        await waitFor(() => controller.snapshot.videoPresentation != null);
+      } else {
+        await waitFor(
+          () =>
+              controller.snapshot.hdrOutput?.state == VesperHdrOutputState.sdr,
+        );
+        await waitFor(() => firstFrames.isNotEmpty);
+        first = firstFrames.single;
+        expect(
+          first.kind,
+          VesperFirstFrameObservationKind.metalDrawablePresented,
+        );
+        expect(
+          first.playbackEpoch,
+          controller.snapshot.playbackDiagnostics!.playbackEpoch,
+        );
+        expect(first.elapsedSinceLoadStartMs, greaterThanOrEqualTo(0));
+        expect(
+          controller.snapshot.playbackDiagnostics!.firstFrame!.toMap(),
+          first.toMap(),
+        );
+      }
       // A view-only snapshot must carry at least the last sampled media time.
       // Use a distinct viewport to identify its native event.
       await tester.pump(const Duration(milliseconds: 300));
@@ -172,7 +180,7 @@ void main() {
         reason: 'updating the viewport rolled back the playback clock',
       );
       final attachedGeneration =
-          controller.snapshot.hdrOutput!.outputGeneration!;
+          controller.snapshot.hdrOutput?.outputGeneration;
       await controller.seekToRatio(0.5);
       await waitFor(() => controller.snapshot.timeline.displayedRatio! >= 0.48);
       await controller.pause();
@@ -187,18 +195,23 @@ void main() {
       await waitFor(
         () => geometry != null && controller.snapshot.hasVideoSurface,
       );
-      await waitFor(
-        () => controller.snapshot.hdrOutput?.state == VesperHdrOutputState.sdr,
-      );
-      expect(
-        controller.snapshot.hdrOutput!.outputGeneration!,
-        greaterThan(attachedGeneration),
-      );
-      expect(firstFrames, hasLength(1));
-      expect(
-        controller.snapshot.playbackDiagnostics!.firstFrame!.toMap(),
-        first.toMap(),
-      );
+      if (captureMacosWindow) {
+        await waitFor(() => controller.snapshot.videoPresentation != null);
+      } else {
+        await waitFor(
+          () =>
+              controller.snapshot.hdrOutput?.state == VesperHdrOutputState.sdr,
+        );
+        expect(
+          controller.snapshot.hdrOutput!.outputGeneration!,
+          greaterThan(attachedGeneration!),
+        );
+        expect(firstFrames, hasLength(1));
+        expect(
+          controller.snapshot.playbackDiagnostics!.firstFrame!.toMap(),
+          first!.toMap(),
+        );
+      }
 
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
@@ -218,7 +231,7 @@ void main() {
       await waitFor(
         () =>
             controller.snapshot.playbackDiagnostics!.playbackEpoch >
-            first.playbackEpoch,
+            initialEpoch,
       );
       final supersededEpoch =
           controller.snapshot.playbackDiagnostics!.playbackEpoch;
@@ -244,13 +257,17 @@ void main() {
       );
       expect(controller.snapshot.volume, 0.25);
       expect(controller.snapshot.muted, isTrue);
-      await waitFor(() => firstFrames.length >= 2);
-      expect(firstFrames, hasLength(2));
-      expect(firstFrames.last.playbackEpoch, greaterThan(supersededEpoch));
-      expect(
-        controller.snapshot.playbackDiagnostics!.firstFrame!.toMap(),
-        firstFrames.last.toMap(),
-      );
+      if (captureMacosWindow) {
+        await waitFor(() => controller.snapshot.videoPresentation != null);
+      } else {
+        await waitFor(() => firstFrames.length >= 2);
+        expect(firstFrames, hasLength(2));
+        expect(firstFrames.last.playbackEpoch, greaterThan(supersededEpoch));
+        expect(
+          controller.snapshot.playbackDiagnostics!.firstFrame!.toMap(),
+          firstFrames.last.toMap(),
+        );
+      }
       await controller.setMuted(false);
       await waitFor(
         () => !controller.snapshot.muted && controller.snapshot.volume == 0.25,

@@ -252,7 +252,10 @@ void main() {
       () =>
           controller.snapshot.hasVideoSurface &&
           controller.snapshot.timeline.positionMs > 300 &&
-          controller.snapshot.hdrOutput?.state == VesperHdrOutputState.sdr,
+          (captureMacosWindow
+              ? controller.snapshot.videoPresentation != null
+              : controller.snapshot.hdrOutput?.state ==
+                    VesperHdrOutputState.sdr),
     );
     await controller.pause();
     final tracks = controller.snapshot.trackCatalog.subtitleTracks;

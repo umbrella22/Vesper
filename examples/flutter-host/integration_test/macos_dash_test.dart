@@ -127,15 +127,15 @@ void main() {
       await controller.setMuted(true);
       Future<void> presented() async {
         final clock = Stopwatch()..start();
-        while (controller.snapshot.hdrOutput?.evidence !=
-                'metalDrawablePresented' &&
-            clock.elapsed < const Duration(seconds: 8)) {
+        bool ready() => captureMacosWindow
+            ? controller.snapshot.hasVideoSurface &&
+                  controller.snapshot.videoPresentation != null
+            : controller.snapshot.hdrOutput?.evidence ==
+                  'metalDrawablePresented';
+        while (!ready() && clock.elapsed < const Duration(seconds: 8)) {
           await tester.pump(const Duration(milliseconds: 50));
         }
-        expect(
-          controller.snapshot.hdrOutput?.evidence,
-          'metalDrawablePresented',
-        );
+        expect(ready(), isTrue);
       }
 
       final obsolete = isA<VesperPlayerCommandException>().having(
@@ -253,7 +253,14 @@ void main() {
 
       await controller.setMuted(true);
       await controller.initialize();
-      await until('first video frame', () => frames.length == 1);
+      bool videoReady(int count) => captureMacosWindow
+          ? controller.snapshot.hasVideoSurface &&
+                controller.snapshot.videoPresentation != null
+          : frames.length == count;
+      await until('first video frame', () => videoReady(1));
+      final initialEpoch =
+          controller.snapshot.playbackDiagnostics!.playbackEpoch;
+      final initialFrameCount = frames.length;
       final embeddedId = controller.snapshot.effectiveVideoTrackId!;
       final captions = [
         for (var i = 0; i < 10; i++)
@@ -291,7 +298,7 @@ void main() {
       expect(audio.effectiveVideoTrackId, isNull);
       expect(
         audio.playbackDiagnostics!.playbackEpoch,
-        greaterThan(frames.single),
+        greaterThan(initialEpoch),
       );
       expect(paths.toSet(), {'/main'});
       await controller.play();
@@ -323,21 +330,30 @@ void main() {
       });
       expect(controller.snapshot.playbackDiagnostics!.firstFrame, isNull);
       expect(controller.snapshot.hdrOutput?.evidence, isNull);
-      expect(frames, hasLength(1));
+      expect(frames, hasLength(initialFrameCount));
       await controller.selectSource(
         VesperPlayerSource.local(uri: video.uri, externalSubtitles: captions),
       );
-      await until('new video frame', () => frames.length == 2);
+      await until('new video frame', () => videoReady(2));
       expect(controller.snapshot.effectiveVideoTrackId, 'mpv/$embeddedId');
       expect(
         controller.snapshot.subtitleState.catalogError?.trackId,
         embeddedId,
       );
       expect(
-        frames.last,
+        controller.snapshot.playbackDiagnostics!.playbackEpoch,
         greaterThan(audio.playbackDiagnostics!.playbackEpoch),
       );
-      expect(controller.snapshot.hdrOutput?.evidence, 'metalDrawablePresented');
+      if (!captureMacosWindow) {
+        expect(
+          frames.last,
+          greaterThan(audio.playbackDiagnostics!.playbackEpoch),
+        );
+        expect(
+          controller.snapshot.hdrOutput?.evidence,
+          'metalDrawablePresented',
+        );
+      }
     },
     skip: !Platform.isMacOS || fixturePath.isEmpty || audioFixturePath.isEmpty,
   );
