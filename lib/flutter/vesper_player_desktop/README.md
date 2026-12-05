@@ -33,6 +33,8 @@ workspace toolchain and bundles it beside the executable on Windows or under
 `lib/` in the Linux bundle. A build that stages the Rust bridge separately can
 set `VESPER_DESKTOP_LIBRARY` to its absolute path. A Windows MSVC build also
 needs the matching import library beside it as `vesper_desktop.dll.lib`.
+For a Windows project under a deeply nested directory, set `CARGO_TARGET_DIR`
+to a short absolute path before building the Rust bridge from source.
 
 Install libmpv with client API major 2 on Linux (on Debian, `libmpv2`). On
 Windows, place a matching-architecture `libmpv-2.dll` and its runtime
