@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -43,6 +44,39 @@ Future<void> verifyReleasePlayback() async {
         'volume=${snap.volume} muted=${snap.muted} error=${snap.lastError?.message}',
       );
     });
+    if (Platform.isMacOS) {
+      Timer(const Duration(seconds: 7), () async {
+        try {
+          final bytes = await const MethodChannel('vesper.preview/window')
+              .invokeMethod<Uint8List>('capturePNG');
+          if (bytes == null) return;
+          final codec = await ui.instantiateImageCodec(bytes);
+          final image = (await codec.getNextFrame()).image;
+          final rgba = await image.toByteData();
+          if (rgba == null) return;
+          var sampled = 0;
+          var saturated = 0;
+          for (var y = image.height ~/ 4; y < 3 * image.height ~/ 4; y += 6) {
+            for (var x = image.width ~/ 4; x < 3 * image.width ~/ 4; x += 6) {
+              final offset = 4 * (y * image.width + x);
+              final red = rgba.getUint8(offset);
+              final green = rgba.getUint8(offset + 1);
+              final blue = rgba.getUint8(offset + 2);
+              if ((red - green).abs() > 40 || (green - blue).abs() > 40)
+                saturated++;
+              sampled++;
+            }
+          }
+          stdout.writeln(
+            'Window capture: saturated=$saturated/$sampled central pixels',
+          );
+          image.dispose();
+          codec.dispose();
+        } catch (e) {
+          stdout.writeln('Window capture failed: $e');
+        }
+      });
+    }
     runApp(
       Directionality(
         textDirection: TextDirection.ltr,

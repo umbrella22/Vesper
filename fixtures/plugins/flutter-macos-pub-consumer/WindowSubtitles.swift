@@ -22,6 +22,10 @@ private func videoRect(in view: NSView, window: NSWindow) -> CGRect? {
 /// Installed only in the generated consumer. Capture this app's ordinary window,
 /// including its native Metal surface, and return the text visible in the video.
 func registerSubtitleWindowProbe(_ window: NSWindow, _ messenger: FlutterBinaryMessenger) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
         let gpu = MTLCreateSystemDefaultDevice()?.name ?? "none"
         let text = "Window visible=\(window.isVisible) occlusion=\(window.occlusionState.rawValue) " +
