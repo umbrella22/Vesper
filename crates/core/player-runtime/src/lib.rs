@@ -1809,6 +1809,22 @@ impl PlayerRuntime {
         self.dispatch(PlayerRuntimeCommand::SetPlaybackRate { rate })
     }
 
+    /// Sets the active session's volume, in percent of normal volume.
+    pub fn set_volume(&mut self, percent: u8) -> PlayerResult<()> {
+        if percent > 100 {
+            return Err(PlayerError::new(
+                PlayerErrorCode::InvalidArgument,
+                "volume must be between 0 and 100",
+            ));
+        }
+        self.inner.set_volume(percent)
+    }
+
+    /// Changes the active session's mute state independently of the system volume.
+    pub fn set_muted(&mut self, muted: bool) -> PlayerResult<()> {
+        self.inner.set_muted(muted)
+    }
+
     /// Sets video track selection through command dispatch.
     pub fn set_video_track_selection(
         &mut self,

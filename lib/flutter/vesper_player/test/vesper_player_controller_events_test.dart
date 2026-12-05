@@ -23,6 +23,16 @@ void main() {
     VesperPlayerPlatform.instance = previousPlatform;
   });
 
+  test('session audio is gated before dispatch on older adapters', () async {
+    final player = controller = await VesperPlayerController.create();
+    expect(player.capabilities.supportsSessionVolume, isFalse);
+    await expectLater(
+        player.setVolume(0.4), throwsA(isA<VesperUnsupportedError>()));
+    await expectLater(
+        player.setMuted(true), throwsA(isA<VesperUnsupportedError>()));
+    expect(platform.sessionAudioCalls, 0);
+  });
+
   test('command failure retains structured diagnostics before refresh',
       () async {
     final player = controller = await VesperPlayerController.create();
@@ -358,6 +368,17 @@ final class _EventTestPlatform extends VesperPlayerPlatform {
   Object? abrError;
   int initializeCalls = 0;
   int playCalls = 0;
+  int sessionAudioCalls = 0;
+
+  @override
+  Future<void> setVolume(String playerId, double volume) async {
+    sessionAudioCalls += 1;
+  }
+
+  @override
+  Future<void> setMuted(String playerId, bool muted) async {
+    sessionAudioCalls += 1;
+  }
 
   @override
   Future<VesperPlatformCreateResult> createPlayer({

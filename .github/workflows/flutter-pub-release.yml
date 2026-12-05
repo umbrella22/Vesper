@@ -17,6 +17,13 @@ env:
   RELEASE_TAG: ${{ github.ref_name }}
 
 jobs:
+  build-macos-preview:
+    uses: ./.github/workflows/flutter-macos-preview.yml
+    with:
+      release_tag: ${{ github.ref_name }}
+    permissions:
+      contents: read
+
   publish-flutter-packages:
     name: Publish Flutter packages to pub.dev
     runs-on: ubuntu-latest
@@ -124,3 +131,50 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
+
+  publish-macos-preview:
+    name: Publish opt-in Flutter macOS preview
+    if: vars.VESPER_FLUTTER_PUBLISH_MACOS == 'true'
+    needs: [publish-flutter-packages, build-macos-preview]
+    runs-on: ubuntu-latest
+    environment: pub.dev
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-vesper-cli
+      - run: ./scripts/vesper release prepare-from-tag "$RELEASE_TAG"
+      - uses: actions/download-artifact@v8
+        with:
+          name: flutter-macos-preview-bridge
+          path: lib/flutter/vesper_player_macos/macos/vesper_player_macos
+      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.2"
+          channel: stable
+          cache: true
+      - name: Publish preview after matching mobile packages are available
+        run: >-
+          ./scripts/vesper flutter pub-publish
+          "$RUNNER_TEMP/vesper-flutter-macos-pub" "$VESPER_RELEASE_PUBLICATION_VERSION" --include-macos
+
+  verify-hosted-macos:
+    name: Verify the published Flutter macOS package
+    needs: publish-macos-preview
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/select-xcode
+        with:
+          minimum-major: "16"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.2"
+          channel: stable
+          cache: true
+      - run: brew install ffmpeg mpv
+      - name: Test a clean app using the tagged pub.dev packages
+        run: ./scripts/flutter/verify-macos-consumer.sh --hosted "${RELEASE_TAG#v}"

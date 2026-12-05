@@ -4,34 +4,42 @@ A cross-platform Flutter video player built around native-first backends:
 
 - Android uses ExoPlayer through the Vesper Android host kit
 - iOS uses AVPlayer through the Vesper iOS host kit
+- macOS can opt into the [experimental libmpv package](../vesper_player_macos/README.md) from this checkout
+- Linux and Windows hosts can opt into the [desktop texture plugin](../vesper_player_desktop/README.md) from the same checkout
 
-The package exposes one Dart API surface so host apps can keep playback, track
-selection, resilience, download, preload, and benchmark capture flows aligned
-across platforms.
+The packages share a controller, view and download API. Check the active
+backend's capabilities before enabling optional controls.
 
 ## Platform Support
 
-| Feature                  | Android                                      | iOS                                                 |
-| ------------------------ | -------------------------------------------- | --------------------------------------------------- |
-| Local files              | ✅                                           | ✅                                                  |
-| Progressive HTTP         | ✅                                           | ✅                                                  |
-| HLS                      | ✅                                           | ✅                                                  |
-| DASH                     | ✅                                           | ✅ DASH-to-HLS bridge for VOD / live fMP4           |
-| Live streams             | ✅                                           | ✅                                                  |
-| Live DVR                 | ✅                                           | ✅                                                  |
-| Track selection          | ✅                                           | ✅                                                  |
-| Adaptive bitrate (ABR)   | ✅                                           | ⚠️ Constrained + best-effort fixed-track on iOS 17+ |
-| Buffering / retry policy | ✅                                           | ✅                                                  |
-| Download management      | ✅                                           | ✅                                                  |
-| Preload                  | ✅                                           | ✅                                                  |
-| DRM direct playback      | ✅ Widevine through native Media3 direct paths | ✅ FairPlay through native AVPlayer direct paths |
-| System playback controls | ✅ MediaSession notification + FGS           | ✅ Now Playing / RemoteCommand                      |
-| External playback        | ✅ Optional `vesper_player_external_playback` package | ✅ AirPlay route picker via `vesper_player_ui`      |
+| Feature | Android | iOS | macOS opt-in preview | Linux / Windows source preview |
+| --- | --- | --- | --- | --- |
+| Local files and progressive HTTP(S) | Yes | Yes | Yes, clear video | Yes, clear SDR video |
+| Custom HTTP playback headers | Yes | Yes | Progressive HTTP(S), scoped to the resource origin | Progressive HTTP(S), scoped to the resource origin |
+| Play, pause, seek and change speed | Yes | Yes | Yes | Yes |
+| Track selection | Yes | Yes | Audio, embedded subtitles and declared external subtitles | Video, audio and embedded subtitles |
+| External subtitle files | Yes | Yes | SRT, WebVTT and SSA/ASS, with per-track HTTP headers | Outside preview |
+| Volume controls | Device volume in the example | Device volume in the example | Per-player gain and mute | Per-player gain and mute |
+| Download management | Yes | Yes | Progressive HTTP pause, restore, resume and offline playback | Outside preview |
+| HLS, live and DVR | Yes | Yes | Outside preview | Outside preview |
+| DASH | Yes | DASH-to-HLS for VOD / live fMP4 | Local static SegmentBase MPD | Local static SegmentBase MPD |
+| Adaptive bitrate | Yes | Constrained and best-effort fixed track | Outside preview | Outside preview |
+| Buffering / retry policy and preload | Yes | Yes | Outside preview | Outside preview |
+| DRM direct playback | Widevine via Media3 | FairPlay via AVPlayer | Outside preview | Outside preview |
+| System playback controls | MediaSession notification and foreground service | Now Playing and RemoteCommand | Outside preview | Outside preview |
+| External playback | Optional Cast / DLNA package | AirPlay route picker via `vesper_player_ui` | Outside preview | Outside preview |
 
 The main package registers Android and iOS implementations only. It inherits the
 deliberate native product boundary: Android API 26+ on `arm64-v8a`, and iOS 17+
 on arm64 devices and Apple Silicon Simulator. Older OS versions and legacy ABIs
-are not a compatibility backlog. Desktop Flutter implementations are not shipped.
+are outside the supported mobile targets. The experimental macOS implementation
+registers when the host adds it as a direct dependency.
+
+The Linux and Windows preview uses a native SDR texture and a host-supplied
+libmpv runtime. Web and Flutter HarmonyOS have no player implementation. The
+HarmonyOS native SDK ships separately as ArkTS HARs. The macOS preview
+requires Swift Package Manager and a host-supplied libmpv. Use the controller,
+platform interface and desktop adapter from the same SDK version.
 
 Android requires both an OS that exposes `arm64-v8a` and a 64-bit app process.
 An ARM64-capable CPU running a 32-bit Android OS is unsupported, including TV
@@ -63,15 +71,15 @@ federated implementations resolve automatically:
 
 ```yaml
 dependencies:
-  vesper_player: 0.13.0
+  vesper_player: 0.14.0
   # Optional unified Android Cast / DLNA external playback.
-  vesper_player_external_playback: 0.13.0
+  vesper_player_external_playback: 0.14.0
   # Optional stage controls and AirPlay route button.
-  vesper_player_ui: 0.13.0
+  vesper_player_ui: 0.14.0
   # Optional normalized-resource playback.
-  vesper_player_source_normalizer_ffmpeg: 0.13.0
+  vesper_player_source_normalizer_ffmpeg: 0.14.0
   # Optional post-download MP4 remux.
-  vesper_player_remux_ffmpeg: 0.13.0
+  vesper_player_remux_ffmpeg: 0.14.0
 ```
 
 Repository source-checkout development writes ignored local dependency
@@ -632,6 +640,10 @@ Built-in presets:
 `VesperDownloadManager` manages local downloads, pause and resume, startup task
 restore, resumable partial transfers, and progress tracking.
 
+The experimental macOS implementation uses the same manager for clear
+progressive video, with an on-disk task collection and offline playback.
+See the [macOS storage and recovery behavior](../vesper_player_macos/README.md#offline-downloads).
+
 ```dart
 final manager = await VesperDownloadManager.create();
 
@@ -690,6 +702,9 @@ host kits during download preparation and transfer. Use them for generic HTTP
 context such as `User-Agent`, `Referer`, `Origin`, `Cookie`, or authorization
 headers; the SDK applies them to manifest reads, size probes, and media
 transfers, and ignores empty header names or blank values.
+
+On macOS these headers apply to progressive playback. The preview download
+manager accepts clear sources with empty headers.
 
 The default `VesperDownloadConfiguration` enables `restoreTasksOnStartup` and
 `resumePartialDownloads`. Android and iOS persist task snapshots under the

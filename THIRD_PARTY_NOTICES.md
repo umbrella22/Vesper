@@ -110,6 +110,16 @@ Release gate:
 
 ## Third-Party Runtime Tracking Requirements
 
+The opt-in Flutter macOS package carries the Vesper desktop bridge. The
+application supplies its libmpv build and any non-system libraries that build
+loads. The windowed release rehearsal copies a local Homebrew runtime into a
+temporary consumer app. Only the Vesper XCFramework ZIP passes to the pub
+publisher.
+
+The progressive HTTP playback transport links reqwest, rustls and AWS-LC
+into the Vesper bridge. The framework includes the resolved dependency versions
+and their upstream license files in `Resources/HTTP-LICENSES.txt`.
+
 The HarmonyOS preview core HAR bundles the unmodified arm64
 `libc++_shared.so` supplied by HarmonyOS Command Line Tools 26.0.0 Release,
 Native SDK package `26.0.0.105`. It is dynamically linked by the official
@@ -124,22 +134,22 @@ artifacts delegate media execution to system AVPlayer and do not bundle FFmpeg.
 These notices describe locally staged previews; production signing and OHPM
 publication require their own release verification.
 
-The experimental `basic-player` desktop example embeds the unmodified Ubuntu
-Light font, copyright 2011 Canonical Ltd., under the Ubuntu Font Licence 1.0.
-The font and its full licence are in `examples/basic-player/assets/fonts/`.
-Desktop distributions that embed this font must retain `UFL.txt`. The font is
-separate from Vesper's Apache-2.0 source and from optional FFmpeg runtimes.
+The desktop player's visual regression tests embed the unmodified Ubuntu Light
+font, copyright 2011 Canonical Ltd., under the Ubuntu Font Licence 1.0. The
+test font and its full licence are in `examples/basic-player/assets/fonts/`.
+The player executable uses the operating system's UI font and fallback fonts.
 
-The desktop overlay reads font metadata and outlines with
-[skrifa](https://github.com/googlefonts/fontations) 0.50.0 (MIT OR Apache-2.0,
-with the `std` feature) and rasterizes outlines with `ab_glyph_rasterizer`
-0.1.10 (Apache-2.0). These Rust dependencies are statically linked. Their
-upstream license texts are included in the corresponding Cargo source archives.
-Wayland window titles use winit's `wayland-csd-adwaita-crossfont` feature and
-crossfont 0.8.1 (Apache-2.0), which uses system Fontconfig and FreeType libraries
-on Linux. Distributions that bundle those native libraries must also retain
-their own license notices. Installed fallback fonts are read in place and are
-not copied into Vesper artifacts.
+The desktop executable statically links the WGPUI 0.4.1 framework with its
+default features. It retains the original 2022–2025 Zed Industries, Inc.
+copyright notice, the framework's Apache-2.0 terms and scoped MIT
+notices for the Microsoft Terminal and smithay-clipboard adaptations. The
+upstream aggregate license also identifies a CC-BY-SA-3.0 example illustration,
+which is excluded from the vendored sources and executable. Desktop CI artifacts
+include the framework license and both MIT notices.
+See [framework provenance and local modifications](third_party/wgpui/VESPER.md).
+
+The original overlay's visual regression tests use skrifa 0.50.0 (MIT OR
+Apache-2.0) and ab_glyph_rasterizer 0.1.10 (Apache-2.0).
 
 When a release artifact bundles a third-party runtime, add an entry here with:
 

@@ -13,10 +13,12 @@ use semver::Version;
 const MAX_RELEASE_FILE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_RELEASE_SCAN_FILES: usize = 100_000;
 const MAX_RELEASE_SCAN_ENTRIES: usize = 100_000;
+const WORKSPACE_LOCKFILES: &[&str] = &["Cargo.lock", "examples/desktop-wgpui-host/Cargo.lock"];
 
 const FLUTTER_PACKAGES: &[&str] = &[
     "vesper_player",
     "vesper_player_android",
+    "vesper_player_desktop",
     "vesper_player_external_playback",
     "vesper_player_ios",
     "vesper_player_macos",
@@ -48,9 +50,11 @@ const PRODUCT_CHANGELOG_FILES: &[&str] = &[
 const FLUTTER_CHANGELOG_FILES: &[&str] = &[
     "lib/flutter/vesper_player/CHANGELOG.md",
     "lib/flutter/vesper_player_android/CHANGELOG.md",
+    "lib/flutter/vesper_player_desktop/CHANGELOG.md",
     "lib/flutter/vesper_player_external_playback/CHANGELOG.md",
     "lib/flutter/vesper_player_platform_interface/CHANGELOG.md",
     "lib/flutter/vesper_player_ios/CHANGELOG.md",
+    "lib/flutter/vesper_player_macos/CHANGELOG.md",
     "lib/flutter/vesper_player_ui/CHANGELOG.md",
     "lib/flutter/vesper_player_source_normalizer_ffmpeg/CHANGELOG.md",
     "lib/flutter/vesper_player_remux_ffmpeg/CHANGELOG.md",
@@ -461,8 +465,11 @@ impl ReleaseContext {
         validate_toml(&cargo_path, &cargo)?;
         plan.insert(cargo_path, cargo)?;
 
-        let lock_path = self.root.join("Cargo.lock");
-        if lock_path.is_file() {
+        for relative in WORKSPACE_LOCKFILES {
+            let lock_path = self.root.join(relative);
+            if !lock_path.is_file() {
+                continue;
+            }
             let lock = read_required_text(&lock_path)?;
             validate_toml(&lock_path, &lock)?;
             let lock = replace_cargo_lock_versions(&lock, version)?;
@@ -1752,7 +1759,9 @@ fn verify_product_version(
         )?;
     }
 
-    verify_cargo_lock(root, version.as_str(), &mut issues)?;
+    for relative in WORKSPACE_LOCKFILES {
+        verify_cargo_lock(&root.join(relative), version.as_str(), &mut issues)?;
+    }
     verify_path_dependency_versions(root, version.as_str(), &mut issues)?;
     verify_plugin_cargo_versions(root, version.as_str(), &mut issues)?;
     verify_plugin_manifest_versions(root, version, &mut issues)?;
@@ -2002,12 +2011,11 @@ fn verify_pubspec_dependencies(
     Ok(())
 }
 
-fn verify_cargo_lock(root: &Path, version: &str, issues: &mut Vec<String>) -> ReleaseResult<()> {
-    let path = root.join("Cargo.lock");
+fn verify_cargo_lock(path: &Path, version: &str, issues: &mut Vec<String>) -> ReleaseResult<()> {
     if !path.is_file() {
         return Ok(());
     }
-    let source = read_required_text(&path)?;
+    let source = read_required_text(path)?;
     let value = toml::from_str::<toml::Value>(&source).map_err(|error| {
         ReleaseError::storage(format!("invalid TOML in '{}': {error}", path.display()))
     })?;
@@ -2026,7 +2034,8 @@ fn verify_cargo_lock(root: &Path, version: &str, issues: &mut Vec<String>) -> Re
     }
     if !mismatches.is_empty() {
         issues.push(format!(
-            "Cargo.lock workspace package versions are not aligned with {version}:\n{}",
+            "{} workspace package versions are not aligned with {version}:\n{}",
+            path.display(),
             mismatches.join("\n")
         ));
     }
@@ -2426,16 +2435,7 @@ mod tests {
                 "allprojects {\n    version = vesperPublicationVersion\n}\n",
             ),
         );
-        for package in [
-            "vesper_player",
-            "vesper_player_android",
-            "vesper_player_external_playback",
-            "vesper_player_ios",
-            "vesper_player_platform_interface",
-            "vesper_player_remux_ffmpeg",
-            "vesper_player_source_normalizer_ffmpeg",
-            "vesper_player_ui",
-        ] {
+        for package in FLUTTER_PACKAGES {
             write_fixture(
                 root,
                 &format!("lib/flutter/{package}/pubspec.yaml"),
@@ -2681,6 +2681,12 @@ mod tests {
     #[test]
     fn set_version_updates_and_verifies_the_complete_product_fixture() {
         let directory = release_fixture();
+        let probe_lock = "examples/desktop-wgpui-host/Cargo.lock";
+        write_fixture(
+            directory.path(),
+            probe_lock,
+            "version = 4\n[[package]]\nname = \"player-host-desktop\"\nversion = \"0.4.0\"\n",
+        );
         let context = ReleaseContext::new(
             directory.path().to_path_buf(),
             ReleaseEnvironment::default(),
@@ -2695,6 +2701,11 @@ mod tests {
             )
             .expect("release metadata");
         context.set_version(&metadata).expect("set version");
+        assert!(
+            fs::read_to_string(directory.path().join(probe_lock))
+                .expect("desktop probe lockfile")
+                .contains("version = \"0.4.1\"")
+        );
         context
             .verify_version("0.4.1", Some("401".to_owned()), Some("401".to_owned()))
             .expect("verify version");

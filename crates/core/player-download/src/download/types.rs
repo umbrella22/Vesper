@@ -9,6 +9,11 @@ use player_plugin::OutputFormat;
 use crate::{PlayerError, PlayerErrorCategory, PlayerErrorCode, PlayerResult};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadAssetId(String);
 
 impl DownloadAssetId {
@@ -22,6 +27,11 @@ impl DownloadAssetId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadTaskId(pub(super) u64);
 
 impl DownloadTaskId {
@@ -45,6 +55,11 @@ pub(super) fn next_non_zero_task_id(current: u64) -> PlayerResult<u64> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub enum DownloadContentFormat {
     HlsSegments,
     DashSegments,
@@ -54,6 +69,11 @@ pub enum DownloadContentFormat {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadSource {
     pub source: MediaSource,
     pub content_format: DownloadContentFormat,
@@ -101,6 +121,11 @@ fn sanitize_request_headers(
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadProfile {
     pub variant_id: Option<String>,
     pub preferred_audio_language: Option<String>,
@@ -112,12 +137,22 @@ pub struct DownloadProfile {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadByteRange {
     pub offset: u64,
     pub length: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadResourceRecord {
     pub resource_id: String,
     pub uri: String,
@@ -130,6 +165,11 @@ pub struct DownloadResourceRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadSegmentRecord {
     pub segment_id: String,
     pub uri: String,
@@ -141,6 +181,11 @@ pub struct DownloadSegmentRecord {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub enum DownloadStreamKind {
     Combined,
     Video,
@@ -151,6 +196,11 @@ pub enum DownloadStreamKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadAssetStream {
     pub stream_id: String,
     pub kind: DownloadStreamKind,
@@ -164,6 +214,11 @@ pub struct DownloadAssetStream {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadAssetIndex {
     pub content_format: DownloadContentFormat,
     pub version: Option<String>,
@@ -255,6 +310,11 @@ impl DownloadAssetIndex {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadProgressSnapshot {
     pub received_bytes: u64,
     pub total_bytes: Option<u64>,
@@ -289,6 +349,11 @@ impl DownloadProgressSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub enum DownloadTaskStatus {
     Queued,
     Preparing,
@@ -316,6 +381,11 @@ impl DownloadTaskStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadErrorSummary {
     pub code: PlayerErrorCode,
     pub category: PlayerErrorCategory,
@@ -358,6 +428,11 @@ impl DownloadTaskSnapshot {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "snapshot-serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub struct DownloadTaskSnapshot {
     pub task_id: DownloadTaskId,
     pub asset_id: DownloadAssetId,
@@ -366,7 +441,9 @@ pub struct DownloadTaskSnapshot {
     pub status: DownloadTaskStatus,
     pub progress: DownloadProgressSnapshot,
     pub asset_index: Arc<DownloadAssetIndex>,
+    #[cfg_attr(feature = "snapshot-serde", serde(skip, default = "Instant::now"))]
     pub created_at: Instant,
+    #[cfg_attr(feature = "snapshot-serde", serde(skip, default = "Instant::now"))]
     pub updated_at: Instant,
     pub error_summary: Option<DownloadErrorSummary>,
 }

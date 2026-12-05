@@ -1,0 +1,21 @@
+[package]
+name = "player-ffi-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "vesper_desktop"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anyhow.workspace = true
+player-desktop-download = { path = "../../platform/common/player-desktop-download", default-features = false }
+player-host-desktop = { path = "../../platform/desktop/player-host-desktop" }
+player-model = { path = "../../model/player-model" }
+player-render-wgpu = { path = "../../render/player-render-wgpu" }
+player-runtime = { path = "../../core/player-runtime" }
+serde.workspace = true
+serde_json.workspace = true

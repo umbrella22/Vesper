@@ -65,12 +65,17 @@ class VesperUnsupportedError extends UnsupportedError {
   final Map<String, Object?> platformDetails;
 }
 
+/// Optional native texture surface provided by a desktop engine.
+abstract interface class VesperPlayerTextureProvider {
+  int? videoTextureId(String playerId);
+}
+
 abstract class VesperPlayerPlatform extends PlatformInterface {
   VesperPlayerPlatform() : super(token: _token);
 
   static final Object _token = Object();
 
-  static VesperPlayerPlatform _instance = _UnsupportedVesperPlayerPlatform();
+  static VesperPlayerPlatform _instance = VesperUnsupportedPlayerPlatform();
 
   static VesperPlayerPlatform get instance => _instance;
 
@@ -271,6 +276,12 @@ abstract class VesperPlayerPlatform extends PlatformInterface {
 
   Future<void> setPlaybackRate(String playerId, double rate);
 
+  Future<void> setVolume(String playerId, double volume) async =>
+      throw VesperUnsupportedError('Session volume is unavailable.');
+
+  Future<void> setMuted(String playerId, bool muted) async =>
+      throw VesperUnsupportedError('Session mute is unavailable.');
+
   Future<void> setVideoTrackSelection(
     String playerId,
     VesperTrackSelection selection,
@@ -446,7 +457,8 @@ abstract class VesperPlayerPlatform extends PlatformInterface {
   });
 }
 
-final class _UnsupportedVesperPlayerPlatform extends VesperPlayerPlatform {
+/// Default unsupported operations for federated implementations with partial coverage.
+class VesperUnsupportedPlayerPlatform extends VesperPlayerPlatform {
   @override
   Future<VesperPlatformCreateResult> createPlayer({
     VesperPlayerSource? initialSource,

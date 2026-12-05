@@ -1,0 +1,53 @@
+name: Flutter macOS preview
+
+on:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Prepare package metadata from this tag before building the bridge.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  consumer:
+    name: Universal bridge and windowed Flutter consumer
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/select-xcode
+        with:
+          minimum-major: "16"
+      - uses: ./.github/actions/setup-vesper-cli
+      - name: Prepare tagged package metadata
+        if: inputs.release_tag != ''
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: ./scripts/vesper release prepare-from-tag "$RELEASE_TAG"
+      - name: Install bridge targets and playback tools
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          brew install cbindgen ffmpeg mpv
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.2"
+          channel: stable
+          cache: true
+      - name: Build universal SwiftPM bridge
+        run: ./scripts/flutter/build-macos-bridge.sh
+      - name: Validate pub packages and run a fresh macOS consumer
+        run: |
+          stage="$RUNNER_TEMP/vesper-flutter-preview-packages"
+          ./scripts/vesper flutter pub-dry-run "$stage" --include-macos
+          ./scripts/flutter/verify-macos-consumer.sh "$stage"
+      - name: Upload verified bridge for the tag publisher
+        if: inputs.release_tag != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: flutter-macos-preview-bridge
+          path: lib/flutter/vesper_player_macos/macos/vesper_player_macos/VesperDesktop.xcframework.zip
+          if-no-files-found: error

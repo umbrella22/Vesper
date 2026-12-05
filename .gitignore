@@ -6,6 +6,7 @@
 flutter_aliplayer-7.12.0/*
 flutter_tencent/*
 third_party/*
+!/third_party/wgpui/
 
 # Development notes (local only, not committed)
 devnotes/
@@ -133,6 +134,7 @@ lib/flutter/**/macos/Flutter/ephemeral/
 lib/flutter/**/android/.gradle/
 lib/flutter/**/android/local.properties
 lib/flutter/**/*.iml
+lib/flutter/vesper_player_macos/macos/vesper_player_macos/VesperDesktop.xcframework.zip
 lib/flutter/**/pubspec.lock
 lib/flutter/**/pubspec_overrides.yaml
 

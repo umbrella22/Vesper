@@ -91,25 +91,16 @@ extension _PlayerHostShellDownloads on _PlayerHostPageState {
     var undone = false;
     messenger.hideCurrentSnackBar();
     final controller = messenger.showSnackBar(
-      SnackBar(
-        key: ValueKey<String>('download-removed-${task.taskId}'),
-        content: Text(strings[ExampleHostText.downloadRemoved]),
-        duration: const Duration(seconds: 4),
-        persist: false,
-        action: SnackBarAction(
-          label: strings[ExampleHostText.undo],
-          onPressed: () {
-            undone = true;
-            if (mounted) {
-              _updateState(() {
-                _pendingRemovalTaskIds = <int>{
-                  ..._pendingRemovalTaskIds.where((id) => id != task.taskId),
-                };
-              });
-            }
-          },
-        ),
-      ),
+      downloadRemovalSnackBar(task.taskId, strings, () {
+        undone = true;
+        if (mounted) {
+          _updateState(() {
+            _pendingRemovalTaskIds = <int>{
+              ..._pendingRemovalTaskIds.where((id) => id != task.taskId),
+            };
+          });
+        }
+      }),
     );
     unawaited(
       controller.closed.then((_) {

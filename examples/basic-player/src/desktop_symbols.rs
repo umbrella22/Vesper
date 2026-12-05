@@ -1,9 +1,9 @@
-use crate::desktop_ui::DesktopUiRect;
+use player_render_wgpu::PlaybackRect as DesktopUiRect;
 
 const SYMBOL_VIEWBOX: f32 = 24.0;
 const SYMBOL_SAMPLES: u32 = 4;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DesktopSymbol {
     Play,
     Pause,
@@ -19,12 +19,27 @@ pub enum DesktopSymbol {
     Download,
     Export,
     Remove,
+    #[cfg_attr(not(test), allow(dead_code))]
     Magic,
     CheckCircle,
     AlertTriangle,
+    #[cfg_attr(not(test), allow(dead_code))]
     VideoStack,
     Waveform,
+    #[cfg_attr(not(test), allow(dead_code))]
     LocalLibrary,
+    VesperMark,
+    VolumeHigh,
+    VolumeLow,
+    VolumeMuted,
+    Subtitles,
+    Fullscreen,
+    ExitFullscreen,
+    Link,
+    Close,
+    Keyboard,
+    Check,
+    ChevronRight,
 }
 
 #[derive(Clone, Copy)]
@@ -85,28 +100,29 @@ pub fn draw_symbol(
 
     match symbol {
         DesktopSymbol::Play => {
+            // Shift slightly right for optical centering inside circular transport controls.
             let primitives = [SymbolPrimitive::FillTriangle {
-                a: point(8.0, 5.0),
-                b: point(18.0, 12.0),
-                c: point(8.0, 19.0),
+                a: point(9.0, 5.2),
+                b: point(18.8, 12.0),
+                c: point(9.0, 18.8),
             }];
             draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
         }
         DesktopSymbol::Pause => {
             let primitives = [
                 SymbolPrimitive::FillRoundedRect {
-                    x: 7.0,
-                    y: 5.0,
-                    width: 3.5,
-                    height: 14.0,
-                    radius: 1.4,
+                    x: 7.2,
+                    y: 5.2,
+                    width: 3.4,
+                    height: 13.6,
+                    radius: 1.5,
                 },
                 SymbolPrimitive::FillRoundedRect {
-                    x: 13.5,
-                    y: 5.0,
-                    width: 3.5,
-                    height: 14.0,
-                    radius: 1.4,
+                    x: 13.4,
+                    y: 5.2,
+                    width: 3.4,
+                    height: 13.6,
+                    radius: 1.5,
                 },
             ];
             draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
@@ -575,6 +591,387 @@ pub fn draw_symbol(
                     height: 12.0,
                     radius: 1.6,
                     stroke: 1.4,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::VesperMark => {
+            let primitives = [
+                SymbolPrimitive::FillTriangle {
+                    a: point(2.0, 5.0),
+                    b: point(8.4, 5.0),
+                    c: point(12.0, 13.0),
+                },
+                SymbolPrimitive::FillTriangle {
+                    a: point(2.0, 5.0),
+                    b: point(12.0, 13.0),
+                    c: point(12.0, 20.0),
+                },
+                SymbolPrimitive::FillTriangle {
+                    a: point(15.6, 5.0),
+                    b: point(22.0, 5.0),
+                    c: point(12.0, 20.0),
+                },
+                SymbolPrimitive::FillTriangle {
+                    a: point(15.6, 5.0),
+                    b: point(12.0, 20.0),
+                    c: point(12.0, 13.0),
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::VolumeHigh => {
+            let primitives = [
+                SymbolPrimitive::FillRoundedRect {
+                    x: 3.5,
+                    y: 9.2,
+                    width: 4.0,
+                    height: 5.6,
+                    radius: 1.0,
+                },
+                SymbolPrimitive::FillTriangle {
+                    a: point(6.5, 9.2),
+                    b: point(12.5, 5.0),
+                    c: point(12.5, 19.0),
+                },
+                SymbolPrimitive::FillTriangle {
+                    a: point(6.5, 9.2),
+                    b: point(12.5, 19.0),
+                    c: point(6.5, 14.8),
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(15.4, 8.8),
+                    to: point(16.8, 12.0),
+                    width: 1.7,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(16.8, 12.0),
+                    to: point(15.4, 15.2),
+                    width: 1.7,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(18.4, 6.2),
+                    to: point(20.4, 12.0),
+                    width: 1.7,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(20.4, 12.0),
+                    to: point(18.4, 17.8),
+                    width: 1.7,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::VolumeLow => {
+            let primitives = [
+                SymbolPrimitive::FillRoundedRect {
+                    x: 4.0,
+                    y: 9.2,
+                    width: 4.0,
+                    height: 5.6,
+                    radius: 1.0,
+                },
+                SymbolPrimitive::FillTriangle {
+                    a: point(7.0, 9.2),
+                    b: point(13.0, 5.0),
+                    c: point(13.0, 19.0),
+                },
+                SymbolPrimitive::FillTriangle {
+                    a: point(7.0, 9.2),
+                    b: point(13.0, 19.0),
+                    c: point(7.0, 14.8),
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(16.2, 8.8),
+                    to: point(17.6, 12.0),
+                    width: 1.7,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(17.6, 12.0),
+                    to: point(16.2, 15.2),
+                    width: 1.7,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::VolumeMuted => {
+            let primitives = [
+                SymbolPrimitive::FillRoundedRect {
+                    x: 3.5,
+                    y: 9.2,
+                    width: 4.0,
+                    height: 5.6,
+                    radius: 1.0,
+                },
+                SymbolPrimitive::FillTriangle {
+                    a: point(6.5, 9.2),
+                    b: point(12.2, 5.2),
+                    c: point(12.2, 18.8),
+                },
+                SymbolPrimitive::FillTriangle {
+                    a: point(6.5, 9.2),
+                    b: point(12.2, 18.8),
+                    c: point(6.5, 14.8),
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(15.2, 9.0),
+                    to: point(20.5, 15.0),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(20.5, 9.0),
+                    to: point(15.2, 15.0),
+                    width: 1.8,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::Subtitles => {
+            let primitives = [
+                SymbolPrimitive::StrokeRoundedRect {
+                    x: 3.5,
+                    y: 5.5,
+                    width: 17.0,
+                    height: 13.0,
+                    radius: 2.5,
+                    stroke: 1.6,
+                },
+                SymbolPrimitive::FillRoundedRect {
+                    x: 6.5,
+                    y: 10.5,
+                    width: 6.5,
+                    height: 1.8,
+                    radius: 0.9,
+                },
+                SymbolPrimitive::FillRoundedRect {
+                    x: 14.5,
+                    y: 10.5,
+                    width: 3.0,
+                    height: 1.8,
+                    radius: 0.9,
+                },
+                SymbolPrimitive::FillRoundedRect {
+                    x: 6.5,
+                    y: 13.8,
+                    width: 3.5,
+                    height: 1.8,
+                    radius: 0.9,
+                },
+                SymbolPrimitive::FillRoundedRect {
+                    x: 11.5,
+                    y: 13.8,
+                    width: 6.0,
+                    height: 1.8,
+                    radius: 0.9,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::Fullscreen => {
+            let primitives = [
+                SymbolPrimitive::StrokeLine {
+                    from: point(4.5, 9.5),
+                    to: point(4.5, 4.5),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(4.5, 4.5),
+                    to: point(9.5, 4.5),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(14.5, 4.5),
+                    to: point(19.5, 4.5),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(19.5, 4.5),
+                    to: point(19.5, 9.5),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(4.5, 14.5),
+                    to: point(4.5, 19.5),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(4.5, 19.5),
+                    to: point(9.5, 19.5),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(14.5, 19.5),
+                    to: point(19.5, 19.5),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(19.5, 19.5),
+                    to: point(19.5, 14.5),
+                    width: 1.8,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::ExitFullscreen => {
+            let primitives = [
+                SymbolPrimitive::StrokeLine {
+                    from: point(4.5, 9.0),
+                    to: point(9.0, 9.0),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(9.0, 9.0),
+                    to: point(9.0, 4.5),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(15.0, 4.5),
+                    to: point(15.0, 9.0),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(15.0, 9.0),
+                    to: point(19.5, 9.0),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(4.5, 15.0),
+                    to: point(9.0, 15.0),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(9.0, 15.0),
+                    to: point(9.0, 19.5),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(15.0, 19.5),
+                    to: point(15.0, 15.0),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(15.0, 15.0),
+                    to: point(19.5, 15.0),
+                    width: 1.8,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::Link => {
+            let primitives = [
+                SymbolPrimitive::StrokeRoundedRect {
+                    x: 4.0,
+                    y: 8.2,
+                    width: 8.5,
+                    height: 7.6,
+                    radius: 3.8,
+                    stroke: 1.7,
+                },
+                SymbolPrimitive::StrokeRoundedRect {
+                    x: 11.5,
+                    y: 8.2,
+                    width: 8.5,
+                    height: 7.6,
+                    radius: 3.8,
+                    stroke: 1.7,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(9.2, 12.0),
+                    to: point(14.8, 12.0),
+                    width: 1.7,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::Close => {
+            let primitives = [
+                SymbolPrimitive::StrokeLine {
+                    from: point(6.5, 6.5),
+                    to: point(17.5, 17.5),
+                    width: 1.8,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(17.5, 6.5),
+                    to: point(6.5, 17.5),
+                    width: 1.8,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::Keyboard => {
+            let primitives = [
+                SymbolPrimitive::StrokeRoundedRect {
+                    x: 3.0,
+                    y: 6.0,
+                    width: 18.0,
+                    height: 12.0,
+                    radius: 2.2,
+                    stroke: 1.6,
+                },
+                SymbolPrimitive::FillRoundedRect {
+                    x: 6.0,
+                    y: 9.2,
+                    width: 2.0,
+                    height: 2.0,
+                    radius: 0.6,
+                },
+                SymbolPrimitive::FillRoundedRect {
+                    x: 9.5,
+                    y: 9.2,
+                    width: 2.0,
+                    height: 2.0,
+                    radius: 0.6,
+                },
+                SymbolPrimitive::FillRoundedRect {
+                    x: 13.0,
+                    y: 9.2,
+                    width: 2.0,
+                    height: 2.0,
+                    radius: 0.6,
+                },
+                SymbolPrimitive::FillRoundedRect {
+                    x: 16.2,
+                    y: 9.2,
+                    width: 2.0,
+                    height: 2.0,
+                    radius: 0.6,
+                },
+                SymbolPrimitive::FillRoundedRect {
+                    x: 7.5,
+                    y: 13.2,
+                    width: 9.0,
+                    height: 1.8,
+                    radius: 0.8,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::Check => {
+            let primitives = [
+                SymbolPrimitive::StrokeLine {
+                    from: point(5.5, 12.5),
+                    to: point(10.0, 17.0),
+                    width: 2.0,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(10.0, 17.0),
+                    to: point(18.5, 7.5),
+                    width: 2.0,
+                },
+            ];
+            draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);
+        }
+        DesktopSymbol::ChevronRight => {
+            let primitives = [
+                SymbolPrimitive::StrokeLine {
+                    from: point(9.0, 6.0),
+                    to: point(15.0, 12.0),
+                    width: 1.9,
+                },
+                SymbolPrimitive::StrokeLine {
+                    from: point(15.0, 12.0),
+                    to: point(9.0, 18.0),
+                    width: 1.9,
                 },
             ];
             draw_symbol_primitives(frame, frame_width, frame_height, rect, &primitives, color);

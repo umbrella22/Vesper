@@ -2178,6 +2178,8 @@ class VesperPlayerAndroidPlugin :
             "supportsAbrMaxBitRate" to true,
             "supportsAbrMaxResolution" to true,
             "supportsResiliencePolicy" to true,
+            "supportsPlaybackStallPolicy" to true,
+            "supportsSystemPlayback" to true,
             "supportsHolePunch" to false,
             "supportsPlaybackRate" to true,
             "supportsLiveEdgeSeeking" to true,

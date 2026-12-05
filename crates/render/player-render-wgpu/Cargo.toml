@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+tracing.workspace = true
 anyhow.workspace = true
 wgpu.workspace = true
 winit.workspace = true
+
+[dev-dependencies]
+pollster.workspace = true

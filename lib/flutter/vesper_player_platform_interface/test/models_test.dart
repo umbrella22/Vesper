@@ -5,6 +5,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vesper_player_platform_interface/vesper_player_platform_interface.dart';
 
 void main() {
+  test('hosts advertise stall policies and system playback independently', () {
+    for (final capabilities in [
+      const VesperPlayerCapabilities.unsupported(),
+      VesperPlayerCapabilities.fromMap({'supportsResiliencePolicy': true}),
+    ]) {
+      expect(capabilities.supportsPlaybackStallPolicy, isFalse);
+      expect(capabilities.supportsSystemPlayback, isFalse);
+    }
+    for (final supportsStalls in [false, true]) {
+      final map = VesperPlayerCapabilities(
+        supportsPlaybackStallPolicy: supportsStalls,
+        supportsSystemPlayback: !supportsStalls,
+      ).toMap();
+      expect(map['supportsPlaybackStallPolicy'], supportsStalls);
+      expect(map['supportsSystemPlayback'], !supportsStalls);
+      final restored = VesperPlayerCapabilities.fromMap(map);
+      expect(restored.supportsPlaybackStallPolicy, supportsStalls);
+      expect(restored.supportsSystemPlayback, !supportsStalls);
+    }
+  });
+
+  test('session gain and mute survive snapshot copies independently', () {
+    final legacy = VesperPlayerSnapshot.fromMap({});
+    expect(legacy.capabilities.supportsSessionVolume, isFalse);
+    expect(legacy.volume, 1.0);
+    expect(legacy.muted, isFalse);
+    final value = VesperPlayerSnapshot.fromMap({
+      'volume': 0.35,
+      'muted': true,
+      'capabilities': {'supportsSessionVolume': true},
+    });
+    final restored = VesperPlayerSnapshot.fromMap(value.copyWith().toMap());
+    expect(restored.capabilities.supportsSessionVolume, isTrue);
+    expect(restored.volume, 0.35);
+    expect(restored.muted, isTrue);
+    expect(restored.copyWith(muted: false).volume, 0.35);
+  });
+
   test('obsolete plugin transports round-trip through the unknown variant', () {
     final input = <Object?, Object?>{
       'pluginId': 'dev.vesper.example-plugin',
@@ -53,8 +91,6 @@ void main() {
       );
     }
   });
-
-
 
   test('bundled remux reference has the canonical native identity', () {
     expect(VesperBundledPluginReferences.remuxFfmpeg.toMap(), <String, Object?>{

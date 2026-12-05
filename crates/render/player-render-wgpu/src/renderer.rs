@@ -4,12 +4,12 @@ use anyhow::{Context, Result};
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
 
-use crate::pipeline::create_pipeline;
-use crate::shaders::{RGBA_VIDEO_SHADER, YUV420P_VIDEO_SHADER};
+use crate::pipeline::VideoPipelines;
 use crate::types::{
-    DisplayRect, RenderFrameOutcome, RenderMode, RgbaOverlayFrame, RgbaVideoFrame,
-    VideoFrameTexture, Yuv420pVideoFrame,
+    DisplayRect, RenderFrameOutcome, RenderMode, RgbaOverlayFrame, VideoFrameTexture,
+    Yuv420pVideoFrame,
 };
+use crate::types::{HdrPrimaries, HdrTransfer};
 use crate::upload::{
     UploadedVideoFrame, create_rgba_texture_and_bind_group, create_yuv420p_textures_and_bind_group,
     extent_from_size, write_plane_texture,
@@ -29,9 +29,14 @@ pub struct VideoRenderer {
     rgba_texture_bind_group_layout: wgpu::BindGroupLayout,
     yuv420p_texture_bind_group_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
-    video_rgba_pipeline: wgpu::RenderPipeline,
-    video_yuv420p_pipeline: wgpu::RenderPipeline,
-    overlay_pipeline: wgpu::RenderPipeline,
+    adapter: wgpu::Adapter,
+    pipelines: VideoPipelines,
+    pq_output: Option<crate::pq_output::PqOutput>,
+    color_layout: wgpu::BindGroupLayout,
+    color_group: wgpu::BindGroup,
+    color_uniform: wgpu::Buffer,
+    input_color: Option<(HdrTransfer, HdrPrimaries)>,
+    color_params: Option<[f32; 4]>,
     video_binding: UploadedVideoFrame,
     overlay_bind_group: Option<wgpu::BindGroup>,
     overlay_texture: Option<wgpu::Texture>,
@@ -69,7 +74,7 @@ impl VideoRenderer {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Vesper device"),
-                required_features: wgpu::Features::empty(),
+                required_features: adapter.features() & wgpu::Features::TEXTURE_FORMAT_16BIT_NORM,
                 required_limits: wgpu::Limits::default(),
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
@@ -92,11 +97,32 @@ impl VideoRenderer {
             initial_height,
             texture_input_limits.max_dimension_2d,
         )?;
-        let mut config = surface
-            .get_default_config(&adapter, initial_width, initial_height)
-            .context("surface does not support default configuration")?;
         let capabilities = surface.get_capabilities(&adapter);
-        config.format = preferred_surface_format(&capabilities.formats).unwrap_or(config.format);
+        let default_format = preferred_surface_format(&capabilities.formats);
+        let (format, color_space) = match default_format {
+            Some(format) => (format, wgpu::SurfaceColorSpace::Auto),
+            None if capabilities
+                .color_spaces(wgpu::TextureFormat::Rgb10a2Unorm)
+                .contains(wgpu::SurfaceColorSpaces::BT2100_PQ) =>
+            {
+                (
+                    wgpu::TextureFormat::Rgb10a2Unorm,
+                    wgpu::SurfaceColorSpace::Bt2100Pq,
+                )
+            }
+            None => anyhow::bail!("window offers no supported SDR or PQ surface"),
+        };
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            color_space,
+            width: initial_width,
+            height: initial_height,
+            present_mode: wgpu::PresentMode::Fifo,
+            alpha_mode: wgpu::CompositeAlphaMode::Auto,
+            desired_maximum_frame_latency: 2,
+            view_formats: vec![],
+        };
         surface.configure(&device, &config);
 
         let rgba_texture_bind_group_layout =
@@ -165,66 +191,40 @@ impl VideoRenderer {
                 ],
             });
 
-        let rgba_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("rgba video renderer pipeline layout"),
-            bind_group_layouts: &[Some(&rgba_texture_bind_group_layout)],
-            immediate_size: 0,
+        let color_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("HDR color parameters"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
         });
-
-        let yuv420p_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("yuv420p video renderer pipeline layout"),
-                bind_group_layouts: &[Some(&yuv420p_texture_bind_group_layout)],
-                immediate_size: 0,
-            });
-
-        let overlay_pipeline_layout =
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("overlay renderer pipeline layout"),
-                bind_group_layouts: &[Some(&rgba_texture_bind_group_layout)],
-                immediate_size: 0,
-            });
-
-        let rgba_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("rgba video renderer shader"),
-            source: wgpu::ShaderSource::Wgsl(RGBA_VIDEO_SHADER.into()),
+        let color_uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("HDR display uniforms"),
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
         });
-
-        let yuv420p_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("yuv420p video renderer shader"),
-            source: wgpu::ShaderSource::Wgsl(YUV420P_VIDEO_SHADER.into()),
+        let color_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &color_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: color_uniform.as_entire_binding(),
+            }],
         });
-
-        let overlay_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("overlay renderer shader"),
-            source: wgpu::ShaderSource::Wgsl(RGBA_VIDEO_SHADER.into()),
-        });
-
-        let video_rgba_pipeline = create_pipeline(
+        let pipelines = VideoPipelines::new(
             &device,
-            &rgba_pipeline_layout,
-            &rgba_shader,
-            config.format,
-            Some(wgpu::BlendState::REPLACE),
-            "rgba video renderer pipeline",
+            composition_format(&config),
+            &rgba_texture_bind_group_layout,
+            &yuv420p_texture_bind_group_layout,
+            &color_layout,
         );
-        let video_yuv420p_pipeline = create_pipeline(
-            &device,
-            &yuv420p_pipeline_layout,
-            &yuv420p_shader,
-            config.format,
-            Some(wgpu::BlendState::REPLACE),
-            "yuv420p video renderer pipeline",
-        );
-        let overlay_pipeline = create_pipeline(
-            &device,
-            &overlay_pipeline_layout,
-            &overlay_shader,
-            config.format,
-            Some(wgpu::BlendState::ALPHA_BLENDING),
-            "overlay renderer pipeline",
-        );
-
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("texture sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -245,11 +245,20 @@ impl VideoRenderer {
             &rgba_texture_bind_group_layout,
             &sampler,
             video_texture_size,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
             "video texture",
-            "video texture bind group",
         );
 
+        let pq_output = (config.color_space == wgpu::SurfaceColorSpace::Bt2100Pq).then(|| {
+            crate::pq_output::PqOutput::new(
+                &device,
+                &config,
+                &rgba_texture_bind_group_layout,
+                &sampler,
+            )
+        });
         Ok(Self {
+            pq_output,
             surface,
             device,
             queue,
@@ -258,9 +267,13 @@ impl VideoRenderer {
             rgba_texture_bind_group_layout,
             yuv420p_texture_bind_group_layout,
             sampler,
-            video_rgba_pipeline,
-            video_yuv420p_pipeline,
-            overlay_pipeline,
+            adapter,
+            pipelines,
+            color_layout,
+            color_group,
+            color_uniform,
+            input_color: None,
+            color_params: None,
             video_binding: UploadedVideoFrame::Rgba {
                 bind_group: video_bind_group,
                 texture: video_texture,
@@ -300,6 +313,7 @@ impl VideoRenderer {
 
         self.config.width = size.width;
         self.config.height = size.height;
+        self.update_pq_output();
         self.surface.configure(&self.device, &self.config);
         Ok(())
     }
@@ -324,24 +338,161 @@ impl VideoRenderer {
     }
 
     pub fn upload_frame(&mut self, frame: &VideoFrameTexture) -> Result<()> {
+        let color = match frame {
+            VideoFrameTexture::Hdr(frame) => Some((frame.transfer, frame.primaries)),
+            _ => None,
+        };
+        if color != self.input_color {
+            self.input_color = color;
+            self.refresh_display_color();
+        }
         match frame {
-            VideoFrameTexture::Rgba(frame) => self.upload_rgba_video_frame(frame),
+            VideoFrameTexture::Rgba(frame) => self.upload_packed_frame(
+                frame.width,
+                frame.height,
+                &frame.bytes,
+                wgpu::TextureFormat::Rgba8UnormSrgb,
+            ),
+            VideoFrameTexture::Hdr(frame) => {
+                if self
+                    .device
+                    .features()
+                    .contains(wgpu::Features::TEXTURE_FORMAT_16BIT_NORM)
+                {
+                    self.upload_packed_frame(
+                        frame.width,
+                        frame.height,
+                        &frame.bytes,
+                        wgpu::TextureFormat::Rgba16Unorm,
+                    )
+                } else {
+                    let layout = crate::validation::packed_texture_layout(
+                        "RGBA16 video",
+                        frame.width,
+                        frame.height,
+                        8,
+                        self.texture_input_limits,
+                    )?;
+                    anyhow::ensure!(
+                        frame.bytes.len() == layout.expected_len,
+                        "invalid RGBA16 video payload length"
+                    );
+                    let packed = crate::hdr::pack_hdr_rgb10(&frame.bytes);
+                    self.upload_packed_frame(
+                        frame.width,
+                        frame.height,
+                        &packed,
+                        wgpu::TextureFormat::Rgb10a2Unorm,
+                    )
+                }
+            }
             VideoFrameTexture::Yuv420p(frame) => self.upload_yuv420p_video_frame(frame),
         }
     }
 
-    fn upload_rgba_video_frame(&mut self, frame: &RgbaVideoFrame) -> Result<()> {
-        let layout = validate_rgba_upload(
-            "RGBA video frame",
-            frame.width,
-            frame.height,
-            frame.bytes.len(),
+    /// Returns whether a change in monitor, HDR mode or headroom requires a repaint.
+    pub fn refresh_display_color(&mut self) -> bool {
+        if self.input_color.is_none() && !self.extended_output() {
+            return false;
+        }
+        let caps = self.surface.get_capabilities(&self.adapter);
+        let info = self.surface.display_hdr_info(&self.adapter);
+        let linear = caps
+            .color_spaces(wgpu::TextureFormat::Rgba16Float)
+            .contains(wgpu::SurfaceColorSpaces::EXTENDED_SRGB_LINEAR);
+        let pq = caps
+            .color_spaces(wgpu::TextureFormat::Rgb10a2Unorm)
+            .contains(wgpu::SurfaceColorSpaces::BT2100_PQ);
+        let mut space = self.input_color.map_or(wgpu::SurfaceColorSpace::Auto, |_| {
+            crate::hdr::output_space(&info, linear, pq)
+        });
+        let format = match space {
+            wgpu::SurfaceColorSpace::ExtendedSrgbLinear => wgpu::TextureFormat::Rgba16Float,
+            wgpu::SurfaceColorSpace::Bt2100Pq => wgpu::TextureFormat::Rgb10a2Unorm,
+            _ => match preferred_surface_format(&caps.formats) {
+                Some(format) => format,
+                None if pq => {
+                    space = wgpu::SurfaceColorSpace::Bt2100Pq;
+                    wgpu::TextureFormat::Rgb10a2Unorm
+                }
+                None => return false,
+            },
+        };
+        let changed = self.config.color_space != space || self.config.format != format;
+        if changed {
+            self.config.format = format;
+            self.config.color_space = space;
+            self.surface.configure(&self.device, &self.config);
+            self.update_pq_output();
+            self.pipelines = VideoPipelines::new(
+                &self.device,
+                composition_format(&self.config),
+                &self.rgba_texture_bind_group_layout,
+                &self.yuv420p_texture_bind_group_layout,
+                &self.color_layout,
+            );
+        }
+        if let Some((transfer, primaries)) = self.input_color {
+            let params = crate::hdr::parameters(transfer, primaries, &info, space);
+            if changed || self.color_params != Some(params) {
+                self.queue.write_buffer(
+                    &self.color_uniform,
+                    0,
+                    &params.map(f32::to_ne_bytes).concat(),
+                );
+                self.color_params = Some(params);
+                tracing::info!(?transfer, ?primaries, surface = ?self.config.format, color_space = ?self.config.color_space, headroom = params[2], "desktop HDR output");
+                return true;
+            }
+        } else {
+            self.color_params = None;
+        }
+        changed
+    }
+
+    pub fn extended_output(&self) -> bool {
+        self.config.color_space.is_hdr()
+    }
+
+    fn update_pq_output(&mut self) {
+        self.pq_output =
+            (self.config.color_space == wgpu::SurfaceColorSpace::Bt2100Pq).then(|| {
+                crate::pq_output::PqOutput::new(
+                    &self.device,
+                    &self.config,
+                    &self.rgba_texture_bind_group_layout,
+                    &self.sampler,
+                )
+            });
+    }
+
+    fn upload_packed_frame(
+        &mut self,
+        width: u32,
+        height: u32,
+        bytes: &[u8],
+        format: wgpu::TextureFormat,
+    ) -> Result<()> {
+        let pixel_bytes = if format == wgpu::TextureFormat::Rgba16Unorm {
+            8
+        } else {
+            4
+        };
+        let layout = crate::validation::packed_texture_layout(
+            "packed video",
+            width,
+            height,
+            pixel_bytes,
             self.texture_input_limits,
         )?;
+        anyhow::ensure!(
+            bytes.len() == layout.expected_len,
+            "invalid packed video payload length"
+        );
         let size = extent_from_size(layout.width, layout.height);
         let needs_recreate = !matches!(
             &self.video_binding,
-            UploadedVideoFrame::Rgba { texture_size, .. } if *texture_size == size
+            UploadedVideoFrame::Rgba { texture_size, texture, .. } if *texture_size == size && texture.format() == format
         );
         if needs_recreate {
             let (texture, bind_group) = create_rgba_texture_and_bind_group(
@@ -349,8 +500,8 @@ impl VideoRenderer {
                 &self.rgba_texture_bind_group_layout,
                 &self.sampler,
                 size,
+                format,
                 "video texture",
-                "video texture bind group",
             );
             self.video_binding = UploadedVideoFrame::Rgba {
                 bind_group,
@@ -369,7 +520,7 @@ impl VideoRenderer {
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            &frame.bytes,
+            bytes,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(layout.bytes_per_row),
@@ -469,8 +620,8 @@ impl VideoRenderer {
                 &self.rgba_texture_bind_group_layout,
                 &self.sampler,
                 size,
+                wgpu::TextureFormat::Rgba8UnormSrgb,
                 "overlay texture",
-                "overlay texture bind group",
             );
             self.overlay_texture = Some(texture);
             self.overlay_bind_group = Some(bind_group);
@@ -539,7 +690,7 @@ impl VideoRenderer {
 
         {
             let color_attachment = Some(wgpu::RenderPassColorAttachment {
-                view: &view,
+                view: self.pq_output.as_ref().map_or(&view, |out| &out.scene),
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
@@ -564,11 +715,16 @@ impl VideoRenderer {
             let video_rect = self.video_display_rect();
             match &self.video_binding {
                 UploadedVideoFrame::Rgba { bind_group, .. } => {
-                    render_pass.set_pipeline(&self.video_rgba_pipeline);
+                    if self.input_color.is_some() {
+                        render_pass.set_pipeline(&self.pipelines.hdr);
+                        render_pass.set_bind_group(1, &self.color_group, &[]);
+                    } else {
+                        render_pass.set_pipeline(&self.pipelines.rgba);
+                    }
                     render_pass.set_bind_group(0, bind_group, &[]);
                 }
                 UploadedVideoFrame::Yuv420p { bind_group, .. } => {
-                    render_pass.set_pipeline(&self.video_yuv420p_pipeline);
+                    render_pass.set_pipeline(&self.pipelines.yuv);
                     render_pass.set_bind_group(0, bind_group, &[]);
                 }
             }
@@ -585,7 +741,7 @@ impl VideoRenderer {
             if let (Some(bind_group), Some(size)) =
                 (self.overlay_bind_group.as_ref(), self.overlay_texture_size)
             {
-                render_pass.set_pipeline(&self.overlay_pipeline);
+                render_pass.set_pipeline(&self.pipelines.overlay);
                 render_pass.set_bind_group(0, bind_group, &[]);
                 render_pass.set_viewport(
                     0.0,
@@ -601,8 +757,19 @@ impl VideoRenderer {
             }
         }
 
+        if let Some(output) = &self.pq_output {
+            output.encode(&mut encoder, &view);
+        }
         self.queue.submit([encoder.finish()]);
         self.queue.present(frame);
         Ok(RenderFrameOutcome::Presented)
+    }
+}
+
+fn composition_format(config: &wgpu::SurfaceConfiguration) -> wgpu::TextureFormat {
+    if config.color_space == wgpu::SurfaceColorSpace::Bt2100Pq {
+        wgpu::TextureFormat::Rgba16Float
+    } else {
+        config.format
     }
 }

@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 #[cfg(target_os = "macos")]
@@ -15,65 +15,10 @@ use crate::{external_process, plugin_build};
 #[cfg(all(target_os = "macos", test))]
 use sha2::{Digest, Sha256};
 
-#[cfg(unix)]
-use player_platform_process::configure_background_process_group;
-
 const FFPROBE_OUTPUT_LIMIT: usize = 4 * 1024;
 // Bound the retained Cargo build transcript and the desktop verification build.
 const CARGO_BUILD_OUTPUT_LIMIT: usize = 16 * 1024 * 1024;
 const CARGO_BUILD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
-const BASIC_PLAYER_LOG_LIMIT: usize = 2 * 1024 * 1024;
-#[cfg(unix)]
-const BASIC_PLAYER_LOG_TAIL_LIMIT: usize = 64 * 1024;
-#[cfg(unix)]
-const BASIC_PLAYER_CAPTURE_QUEUE_CAPACITY: usize = 64;
-#[cfg(unix)]
-const BASIC_PLAYER_CAPTURE_DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
-#[cfg(unix)]
-const BASIC_PLAYER_POLL_INTERVAL: Duration = Duration::from_millis(10);
-#[cfg(unix)]
-const BASIC_PLAYER_INTERRUPT_GRACE: Duration = Duration::from_secs(2);
-#[cfg(unix)]
-const BASIC_PLAYER_TERMINATION_GRACE: Duration = Duration::from_millis(500);
-#[cfg(unix)]
-const BASIC_PLAYER_REAP_TIMEOUT: Duration = Duration::from_secs(2);
-
-const BASIC_PLAYER_REQUIRED_LOG_ENTRIES: [(&str, &str); 10] = [
-    ("initialized desktop player", "runtime initialization"),
-    (
-        "selected sdkManagedNativeFrame route",
-        "sdkManagedNativeFrame route selection",
-    ),
-    (
-        "supports_external_video_surface=true",
-        "external macOS video surface support",
-    ),
-    (
-        "basic-player smoke script observed playback",
-        "scripted playback observation",
-    ),
-    (
-        "basic-player smoke script showed overlay",
-        "scripted overlay refresh",
-    ),
-    (
-        "basic-player smoke script paused playback",
-        "scripted pause",
-    ),
-    (
-        "basic-player smoke script resumed playback",
-        "scripted resume",
-    ),
-    (
-        "basic-player smoke script seeked to midpoint",
-        "scripted seek",
-    ),
-    (
-        "basic-player smoke script changed rate",
-        "scripted playback-rate update",
-    ),
-    ("player playback ended", "playback completion"),
-];
 
 #[cfg(target_os = "macos")]
 const DESKTOP_SOURCE_ARCHIVE_LIMIT: u64 = 1024 * 1024 * 1024;
@@ -81,7 +26,6 @@ const DESKTOP_SOURCE_ARCHIVE_LIMIT: u64 = 1024 * 1024 * 1024;
 const DESKTOP_SOURCE_ENTRY_LIMIT: usize = 100_000;
 #[cfg(target_os = "macos")]
 const DESKTOP_SOURCE_EXPANDED_LIMIT: u64 = 8 * 1024 * 1024 * 1024;
-#[cfg(target_os = "macos")]
 #[cfg(target_os = "macos")]
 const DESKTOP_SOURCE_PATH_BYTES_LIMIT: usize = 4096;
 #[cfg(target_os = "macos")]
@@ -181,15 +125,6 @@ enum BuildProfile {
     Release,
 }
 
-impl BuildProfile {
-    const fn as_str(self) -> &'static str {
-        match self {
-            Self::Debug => "debug",
-            Self::Release => "release",
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RemuxMode {
     Loader,
@@ -207,7 +142,6 @@ enum D3d11Mode {
 enum VideoToolboxMode {
     Loader,
     Playback,
-    BasicPlayer,
     All,
 }
 
@@ -894,13 +828,9 @@ pub fn verify_decoder_videotoolbox(
     match mode {
         VideoToolboxMode::Loader => run_videotoolbox_loader_tests(root, &assets),
         VideoToolboxMode::Playback => run_videotoolbox_playback_tests(root, &assets),
-        VideoToolboxMode::BasicPlayer => {
-            run_videotoolbox_basic_player(root, &target_dir, profile, &assets, output)
-        }
         VideoToolboxMode::All => {
             run_videotoolbox_loader_tests(root, &assets)?;
-            run_videotoolbox_playback_tests(root, &assets)?;
-            run_videotoolbox_basic_player(root, &target_dir, profile, &assets, output)
+            run_videotoolbox_playback_tests(root, &assets)
         }
     }
 }
@@ -955,11 +885,10 @@ fn parse_videotoolbox_tokens(
             "release" => profile = BuildProfile::Release,
             "loader" => mode = VideoToolboxMode::Loader,
             "playback" => mode = VideoToolboxMode::Playback,
-            "basic-player" => mode = VideoToolboxMode::BasicPlayer,
             "all" => mode = VideoToolboxMode::All,
             _ => {
                 return Err(DesktopError::storage(format!(
-                    "invalid VideoToolbox verification argument '{token}'. Usage: verify-decoder-videotoolbox [debug|release] [loader|playback|basic-player|all]"
+                    "invalid VideoToolbox verification argument '{token}'. Usage: verify-decoder-videotoolbox [debug|release] [loader|playback|all]"
                 )));
             }
         }
@@ -1005,8 +934,8 @@ fn run_download_test(root: &Path, plugin_path: &Path) -> Result<(), DesktopError
         .args([
             "test",
             "-p",
-            "player-platform-desktop",
-            "download::tests::desktop_export_remuxes_downloaded_hls_fixture_to_mp4_via_dynamic_plugin",
+            "player-desktop-download",
+            "tests::desktop_export_remuxes_downloaded_hls_fixture_to_mp4_via_dynamic_plugin",
             "--",
             "--ignored",
             "--exact",
@@ -1348,636 +1277,6 @@ fn run_videotoolbox_cargo_tests(
     Ok(())
 }
 
-fn run_videotoolbox_basic_player(
-    root: &Path,
-    target_dir: &Path,
-    profile: BuildProfile,
-    assets: &VideoToolboxAssets,
-    output: &mut dyn io::Write,
-) -> Result<(), DesktopError> {
-    let timeout_seconds = basic_player_timeout_seconds()?;
-
-    let mut build = cargo_command(root);
-    build.arg("build").arg("-p").arg("basic-player");
-    if profile == BuildProfile::Release {
-        build.arg("--release");
-    }
-    run_command(&mut build, "Cargo basic-player build")?;
-
-    let basic_player = target_dir.join(profile.as_str()).join("basic-player");
-    if !is_executable_file(&basic_player) {
-        return Err(DesktopError::storage(format!(
-            "Could not find built basic-player binary: {}",
-            basic_player.display()
-        )));
-    }
-
-    let temporary_log = tempfile::Builder::new()
-        .prefix("vesper-basic-player-videotoolbox.")
-        .suffix(".log")
-        .tempfile()
-        .map_err(|error| {
-            DesktopError::storage(format!("failed to create basic-player smoke log: {error}"))
-        })?;
-    let log_path = temporary_log.path().to_path_buf();
-    let (mut log_file, _) = temporary_log.keep().map_err(|error| {
-        DesktopError::storage(format!(
-            "failed to preserve basic-player smoke log {}: {}",
-            log_path.display(),
-            error.error
-        ))
-    })?;
-
-    writeln!(
-        output,
-        "Running basic-player VideoToolbox smoke; log: {}",
-        log_path.display()
-    )
-    .map_err(output_error)?;
-    output.flush().map_err(output_error)?;
-
-    let playback_window = env::var_os("VESPER_PLAYBACK_DEBUG_WINDOW")
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| "24".into());
-    let mut command = Command::new(&basic_player);
-    command
-        .current_dir(root)
-        .arg(&assets.smoke_source)
-        .env("VESPER_PLUGIN_DEVELOPMENT_MODE", "1")
-        .env("VESPER_DECODER_PLUGIN_VIDEO_MODE", "native-frame")
-        .env("VESPER_DECODER_PLUGIN_PATHS", &assets.decoder_plugin)
-        .env("VESPER_PLAYBACK_DEBUG", "1")
-        .env("VESPER_PLAYBACK_DEBUG_WINDOW", playback_window)
-        .env("VESPER_BASIC_PLAYER_SMOKE_SCRIPT", "1");
-
-    let outcome = run_basic_player_process(
-        &mut command,
-        Duration::from_secs(timeout_seconds),
-        &mut log_file,
-        &log_path,
-    )?;
-    log_file.flush().map_err(|error| {
-        DesktopError::worker(format!(
-            "failed to flush basic-player smoke log {}: {error}",
-            log_path.display()
-        ))
-    })?;
-    validate_basic_player_outcome(&outcome, &log_path)?;
-    writeln!(
-        output,
-        "basic-player VideoToolbox smoke passed; log: {}",
-        log_path.display()
-    )
-    .map_err(output_error)
-}
-
-fn basic_player_timeout_seconds() -> Result<u64, DesktopError> {
-    let value = env::var("VESPER_BASIC_PLAYER_SMOKE_TIMEOUT_SECONDS")
-        .ok()
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| "60".to_owned());
-    if !value.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(DesktopError::storage(
-            "VESPER_BASIC_PLAYER_SMOKE_TIMEOUT_SECONDS must be a positive integer.",
-        ));
-    }
-    value.parse::<u64>().map_err(|_| {
-        DesktopError::storage(
-            "VESPER_BASIC_PLAYER_SMOKE_TIMEOUT_SECONDS must be a positive integer.",
-        )
-    })
-}
-
-fn is_executable_file(path: &Path) -> bool {
-    if !path.is_file() {
-        return false;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-
-        fs::metadata(path)
-            .map(|metadata| metadata.permissions().mode() & 0o111 != 0)
-            .unwrap_or(false)
-    }
-    #[cfg(not(unix))]
-    true
-}
-
-#[derive(Debug)]
-struct BasicPlayerOutcome {
-    status: ExitStatus,
-    log: BasicPlayerLogScanner,
-    truncated: bool,
-}
-
-#[derive(Debug)]
-struct BasicPlayerLogScanner {
-    required_entries: [bool; BASIC_PLAYER_REQUIRED_LOG_ENTRIES.len()],
-    #[cfg(unix)]
-    launch_failure: bool,
-    deadline_misses: bool,
-    dropped_outputs: bool,
-    tail: Vec<u8>,
-}
-
-impl Default for BasicPlayerLogScanner {
-    fn default() -> Self {
-        Self {
-            required_entries: [false; BASIC_PLAYER_REQUIRED_LOG_ENTRIES.len()],
-            #[cfg(unix)]
-            launch_failure: false,
-            deadline_misses: false,
-            dropped_outputs: false,
-            tail: Vec::new(),
-        }
-    }
-}
-
-impl BasicPlayerLogScanner {
-    #[cfg(unix)]
-    fn scan(&mut self, bytes: &[u8]) {
-        let mut combined = Vec::with_capacity(self.tail.len().saturating_add(bytes.len()));
-        combined.extend_from_slice(&self.tail);
-        combined.extend_from_slice(bytes);
-        let text = String::from_utf8_lossy(&combined);
-        for (index, (pattern, _)) in BASIC_PLAYER_REQUIRED_LOG_ENTRIES.iter().enumerate() {
-            self.required_entries[index] |= text.contains(pattern);
-        }
-        self.launch_failure |=
-            text.contains("desktop launch failed") || text.contains("panicked at");
-        self.deadline_misses |= metric_has_nonzero_value(&text, "deadline_misses=");
-        self.dropped_outputs |= metric_has_nonzero_value(&text, "dropped_outputs=");
-
-        let retained_start = combined.len().saturating_sub(BASIC_PLAYER_LOG_TAIL_LIMIT);
-        self.tail.clear();
-        self.tail.extend_from_slice(&combined[retained_start..]);
-    }
-
-    #[cfg(unix)]
-    fn playback_ended(&self) -> bool {
-        self.required_entries[BASIC_PLAYER_REQUIRED_LOG_ENTRIES.len() - 1]
-    }
-
-    fn diagnostic_tail(&self) -> String {
-        let text = String::from_utf8_lossy(&self.tail);
-        let lines: Vec<&str> = text.lines().collect();
-        let start = lines.len().saturating_sub(80);
-        if lines.is_empty() {
-            "Last log lines: (log was empty)".to_owned()
-        } else {
-            format!("Last log lines:\n{}", lines[start..].join("\n"))
-        }
-    }
-}
-
-#[cfg(unix)]
-fn metric_has_nonzero_value(text: &str, prefix: &str) -> bool {
-    let mut remainder = text;
-    while let Some(index) = remainder.find(prefix) {
-        let digits = remainder[index + prefix.len()..]
-            .bytes()
-            .take_while(u8::is_ascii_digit);
-        if digits.into_iter().any(|digit| digit != b'0') {
-            return true;
-        }
-        remainder = &remainder[index + prefix.len()..];
-    }
-    false
-}
-
-fn validate_basic_player_outcome(
-    outcome: &BasicPlayerOutcome,
-    log_path: &Path,
-) -> Result<(), DesktopError> {
-    for (index, (_, description)) in BASIC_PLAYER_REQUIRED_LOG_ENTRIES.iter().enumerate() {
-        if !outcome.log.required_entries[index] {
-            return Err(DesktopError::conformance(format!(
-                "basic-player smoke did not report {description}.\nLog: {}\n{}",
-                log_path.display(),
-                outcome.log.diagnostic_tail()
-            )));
-        }
-    }
-    if outcome.log.deadline_misses {
-        return Err(DesktopError::conformance(format!(
-            "basic-player smoke reported FrameProcessor deadline misses.\nLog: {}\n{}",
-            log_path.display(),
-            outcome.log.diagnostic_tail()
-        )));
-    }
-    if outcome.log.dropped_outputs {
-        return Err(DesktopError::conformance(format!(
-            "basic-player smoke reported dropped FrameProcessor outputs.\nLog: {}\n{}",
-            log_path.display(),
-            outcome.log.diagnostic_tail()
-        )));
-    }
-    if outcome.truncated {
-        return Err(DesktopError::conformance(format!(
-            "basic-player smoke log exceeded the {BASIC_PLAYER_LOG_LIMIT}-byte capture limit.\nLog: {}",
-            log_path.display()
-        )));
-    }
-    if !basic_player_status_is_expected(&outcome.status) {
-        return Err(DesktopError::conformance(format!(
-            "basic-player smoke exited unexpectedly with status {}.\nLog: {}\n{}",
-            outcome.status,
-            log_path.display(),
-            outcome.log.diagnostic_tail()
-        )));
-    }
-    Ok(())
-}
-
-fn basic_player_status_is_expected(status: &ExitStatus) -> bool {
-    if status.success() || matches!(status.code(), Some(130 | 143)) {
-        return true;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::ExitStatusExt;
-
-        matches!(status.signal(), Some(signal_hook::consts::SIGINT | 15))
-    }
-    #[cfg(not(unix))]
-    false
-}
-
-#[cfg(unix)]
-#[derive(Debug)]
-enum BasicPlayerCaptureEvent {
-    Data(Vec<u8>),
-    ReadError(String),
-}
-
-#[cfg(unix)]
-#[derive(Debug, Default)]
-struct BasicPlayerCaptureState {
-    scanner: BasicPlayerLogScanner,
-    bytes_written: usize,
-    truncated: bool,
-    read_error: Option<String>,
-}
-
-#[cfg(unix)]
-fn run_basic_player_process(
-    command: &mut Command,
-    timeout: Duration,
-    log_file: &mut fs::File,
-    log_path: &Path,
-) -> Result<BasicPlayerOutcome, DesktopError> {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc::{RecvTimeoutError, sync_channel};
-    use std::time::Instant;
-
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    configure_background_process_group(command);
-    let mut child = command.spawn().map_err(|error| {
-        DesktopError::worker(format!("failed to start basic-player smoke: {error}"))
-    })?;
-    let process_group = i32::try_from(child.id()).map_err(|_| {
-        let _ = child.kill();
-        let _ = child.wait();
-        DesktopError::worker("basic-player process id cannot be represented as a process group")
-    })?;
-    let stdout = child.stdout.take().ok_or_else(|| {
-        abort_basic_player(&mut child, process_group);
-        DesktopError::worker("failed to capture basic-player stdout")
-    })?;
-    let stderr = child.stderr.take().ok_or_else(|| {
-        abort_basic_player(&mut child, process_group);
-        DesktopError::worker("failed to capture basic-player stderr")
-    })?;
-
-    let (sender, receiver) = sync_channel(BASIC_PLAYER_CAPTURE_QUEUE_CAPACITY);
-    spawn_basic_player_capture(stdout, sender.clone());
-    spawn_basic_player_capture(stderr, sender.clone());
-    drop(sender);
-
-    let cancelled = Arc::new(AtomicBool::new(false));
-    let signal_id =
-        signal_hook::flag::register(signal_hook::consts::SIGINT, Arc::clone(&cancelled)).map_err(
-            |error| {
-                abort_basic_player(&mut child, process_group);
-                DesktopError::worker(format!(
-                    "failed to install basic-player cancellation handler: {error}"
-                ))
-            },
-        )?;
-    let signal_guard = DesktopSignalRegistration(signal_id);
-    let started = Instant::now();
-    let mut capture = BasicPlayerCaptureState::default();
-    let mut stop_reason = None;
-    let status = loop {
-        drain_basic_player_capture(&receiver, log_file, &mut capture)?;
-        if capture.read_error.is_some() {
-            stop_reason = Some(BasicPlayerStopReason::CaptureFailure);
-        } else if cancelled.load(Ordering::Acquire) {
-            stop_reason = Some(BasicPlayerStopReason::Cancelled);
-        } else if capture.scanner.playback_ended() || capture.scanner.launch_failure {
-            stop_reason = Some(BasicPlayerStopReason::ObservedTerminalLog);
-        } else if started.elapsed() >= timeout {
-            stop_reason = Some(BasicPlayerStopReason::TimedOut);
-        }
-
-        if let Some(reason) = stop_reason {
-            break terminate_basic_player(&mut child, process_group, reason)?;
-        }
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                cleanup_basic_player_descendants(process_group);
-                break status;
-            }
-            Ok(None) => {}
-            Err(error) => {
-                abort_basic_player(&mut child, process_group);
-                return Err(DesktopError::worker(format!(
-                    "failed to poll basic-player smoke: {error}"
-                )));
-            }
-        }
-        std::thread::sleep(BASIC_PLAYER_POLL_INTERVAL);
-    };
-    drop(signal_guard);
-
-    let drain_deadline = Instant::now() + BASIC_PLAYER_CAPTURE_DRAIN_TIMEOUT;
-    loop {
-        match receiver.recv_timeout(BASIC_PLAYER_POLL_INTERVAL) {
-            Ok(event) => handle_basic_player_capture(event, log_file, &mut capture)?,
-            Err(RecvTimeoutError::Disconnected) => break,
-            Err(RecvTimeoutError::Timeout) if Instant::now() < drain_deadline => {}
-            Err(RecvTimeoutError::Timeout) => {
-                return Err(DesktopError::worker(format!(
-                    "basic-player output streams did not close after process exit; log: {}",
-                    log_path.display()
-                )));
-            }
-        }
-    }
-    log_file.flush().map_err(|error| {
-        DesktopError::worker(format!(
-            "failed to flush basic-player smoke log {}: {error}",
-            log_path.display()
-        ))
-    })?;
-
-    if let Some(error) = capture.read_error {
-        return Err(DesktopError::worker(format!(
-            "failed to capture basic-player output: {error}; log: {}",
-            log_path.display()
-        )));
-    }
-    match stop_reason {
-        Some(BasicPlayerStopReason::Cancelled) => {
-            return Err(DesktopError::worker(format!(
-                "basic-player smoke was cancelled; log: {}",
-                log_path.display()
-            )));
-        }
-        Some(BasicPlayerStopReason::TimedOut) => {
-            return Err(DesktopError::worker(format!(
-                "basic-player smoke timed out after {} seconds; log: {}",
-                timeout.as_secs(),
-                log_path.display()
-            )));
-        }
-        Some(BasicPlayerStopReason::CaptureFailure)
-        | Some(BasicPlayerStopReason::ObservedTerminalLog)
-        | None => {}
-    }
-    Ok(BasicPlayerOutcome {
-        status,
-        log: capture.scanner,
-        truncated: capture.truncated,
-    })
-}
-
-#[cfg(not(unix))]
-fn run_basic_player_process(
-    _command: &mut Command,
-    _timeout: Duration,
-    _log_file: &mut fs::File,
-    _log_path: &Path,
-) -> Result<BasicPlayerOutcome, DesktopError> {
-    Err(DesktopError::compatibility(
-        "basic-player VideoToolbox smoke process supervision requires Unix",
-    ))
-}
-
-#[cfg(unix)]
-fn spawn_basic_player_capture<R>(
-    mut reader: R,
-    sender: std::sync::mpsc::SyncSender<BasicPlayerCaptureEvent>,
-) where
-    R: Read + Send + 'static,
-{
-    std::thread::spawn(move || {
-        let mut buffer = [0_u8; 8192];
-        loop {
-            match reader.read(&mut buffer) {
-                Ok(0) => break,
-                Ok(count) => {
-                    if sender
-                        .send(BasicPlayerCaptureEvent::Data(buffer[..count].to_vec()))
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
-                Err(error) => {
-                    let _ = sender.send(BasicPlayerCaptureEvent::ReadError(error.to_string()));
-                    break;
-                }
-            }
-        }
-    });
-}
-
-#[cfg(unix)]
-fn drain_basic_player_capture(
-    receiver: &std::sync::mpsc::Receiver<BasicPlayerCaptureEvent>,
-    log_file: &mut fs::File,
-    capture: &mut BasicPlayerCaptureState,
-) -> Result<(), DesktopError> {
-    use std::sync::mpsc::TryRecvError;
-
-    for _ in 0..BASIC_PLAYER_CAPTURE_QUEUE_CAPACITY {
-        match receiver.try_recv() {
-            Ok(event) => handle_basic_player_capture(event, log_file, capture)?,
-            Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
-        }
-    }
-    Ok(())
-}
-
-#[cfg(unix)]
-fn handle_basic_player_capture(
-    event: BasicPlayerCaptureEvent,
-    log_file: &mut fs::File,
-    capture: &mut BasicPlayerCaptureState,
-) -> Result<(), DesktopError> {
-    match event {
-        BasicPlayerCaptureEvent::Data(bytes) => {
-            capture.scanner.scan(&bytes);
-            let remaining = BASIC_PLAYER_LOG_LIMIT.saturating_sub(capture.bytes_written);
-            let retained = remaining.min(bytes.len());
-            if retained > 0 {
-                log_file.write_all(&bytes[..retained]).map_err(|error| {
-                    DesktopError::worker(format!("failed to write basic-player smoke log: {error}"))
-                })?;
-                capture.bytes_written += retained;
-            }
-            capture.truncated |= retained < bytes.len();
-        }
-        BasicPlayerCaptureEvent::ReadError(error) => {
-            if capture.read_error.is_none() {
-                capture.read_error = Some(error);
-            }
-        }
-    }
-    Ok(())
-}
-
-#[cfg(unix)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum BasicPlayerStopReason {
-    ObservedTerminalLog,
-    Cancelled,
-    TimedOut,
-    CaptureFailure,
-}
-
-#[cfg(unix)]
-fn terminate_basic_player(
-    child: &mut std::process::Child,
-    process_group: i32,
-    reason: BasicPlayerStopReason,
-) -> Result<ExitStatus, DesktopError> {
-    use nix::sys::signal::Signal;
-    use std::time::Instant;
-
-    match child.try_wait() {
-        Ok(Some(status)) => {
-            cleanup_basic_player_descendants(process_group);
-            return Ok(status);
-        }
-        Ok(None) => {}
-        Err(error) => {
-            return Err(DesktopError::worker(format!(
-                "failed to poll basic-player smoke before termination: {error}"
-            )));
-        }
-    }
-
-    let initial_signal = match reason {
-        BasicPlayerStopReason::ObservedTerminalLog | BasicPlayerStopReason::Cancelled => {
-            Signal::SIGINT
-        }
-        BasicPlayerStopReason::TimedOut | BasicPlayerStopReason::CaptureFailure => Signal::SIGTERM,
-    };
-    let initial_error = signal_basic_player_group(process_group, initial_signal).err();
-    if initial_error.is_some() {
-        let _ = child.kill();
-    }
-    let initial_grace = if initial_signal == Signal::SIGINT {
-        BASIC_PLAYER_INTERRUPT_GRACE
-    } else {
-        BASIC_PLAYER_TERMINATION_GRACE
-    };
-    if let Some(status) = poll_basic_player_exit(child, Instant::now() + initial_grace)? {
-        cleanup_basic_player_descendants(process_group);
-        return initial_error.map_or(Ok(status), Err);
-    }
-
-    let termination_error = signal_basic_player_group(process_group, Signal::SIGTERM).err();
-    if let Some(status) =
-        poll_basic_player_exit(child, Instant::now() + BASIC_PLAYER_TERMINATION_GRACE)?
-    {
-        cleanup_basic_player_descendants(process_group);
-        return initial_error.or(termination_error).map_or(Ok(status), Err);
-    }
-
-    let kill_error = signal_basic_player_group(process_group, Signal::SIGKILL).err();
-    let _ = child.kill();
-    if let Some(status) = poll_basic_player_exit(child, Instant::now() + BASIC_PLAYER_REAP_TIMEOUT)?
-    {
-        return initial_error
-            .or(termination_error)
-            .or(kill_error)
-            .map_or(Ok(status), Err);
-    }
-    Err(DesktopError::worker(
-        "basic-player smoke could not be reaped after termination",
-    ))
-}
-
-#[cfg(unix)]
-fn poll_basic_player_exit(
-    child: &mut std::process::Child,
-    deadline: std::time::Instant,
-) -> Result<Option<ExitStatus>, DesktopError> {
-    while std::time::Instant::now() < deadline {
-        match child.try_wait() {
-            Ok(Some(status)) => return Ok(Some(status)),
-            Ok(None) => std::thread::sleep(BASIC_PLAYER_POLL_INTERVAL),
-            Err(error) => {
-                return Err(DesktopError::worker(format!(
-                    "failed to reap basic-player smoke: {error}"
-                )));
-            }
-        }
-    }
-    Ok(None)
-}
-
-#[cfg(unix)]
-fn signal_basic_player_group(
-    process_group: i32,
-    signal: nix::sys::signal::Signal,
-) -> Result<(), DesktopError> {
-    use nix::errno::Errno;
-    use nix::sys::signal::killpg;
-    use nix::unistd::Pid;
-
-    match killpg(Pid::from_raw(process_group), signal) {
-        Ok(()) | Err(Errno::ESRCH) => Ok(()),
-        Err(error) => Err(DesktopError::worker(format!(
-            "failed to signal basic-player process group: {error}"
-        ))),
-    }
-}
-
-#[cfg(unix)]
-fn cleanup_basic_player_descendants(process_group: i32) {
-    use nix::sys::signal::{Signal, killpg};
-    use nix::unistd::Pid;
-
-    let process_group = Pid::from_raw(process_group);
-    let _ = killpg(process_group, Signal::SIGTERM);
-    std::thread::sleep(Duration::from_millis(20));
-    let _ = killpg(process_group, Signal::SIGKILL);
-}
-
-#[cfg(unix)]
-fn abort_basic_player(child: &mut std::process::Child, process_group: i32) {
-    let _ = terminate_basic_player(child, process_group, BasicPlayerStopReason::CaptureFailure);
-}
-
-#[cfg(unix)]
-struct DesktopSignalRegistration(signal_hook::SigId);
-
-#[cfg(unix)]
-impl Drop for DesktopSignalRegistration {
-    fn drop(&mut self) {
-        signal_hook::low_level::unregister(self.0);
-    }
-}
-
 fn cargo_command(root: &Path) -> Command {
     let cargo = env::var_os("CARGO")
         .filter(|value| !value.is_empty())
@@ -2217,9 +1516,6 @@ mod tests {
     }
 
     #[test]
-    fn diagnostics_arguments_accept_loader_and_macos_modes() {}
-
-    #[test]
     fn d3d11_contract_uses_the_windows_dll_name() {
         assert_eq!(
             shared_library_name_for("windows", "vesper_decoder_d3d11").expect("name"),
@@ -2232,35 +1528,22 @@ mod tests {
     }
 
     #[test]
-    fn videotoolbox_arguments_preserve_legacy_modes_and_order() {
+    fn videotoolbox_arguments_select_plugin_verification() {
         assert_eq!(
             parse_videotoolbox_tokens(&["all".to_owned(), "release".to_owned()]).expect("tokens"),
             (BuildProfile::Release, VideoToolboxMode::All)
         );
         assert_eq!(
-            parse_videotoolbox_tokens(&["debug".to_owned(), "basic-player".to_owned()])
-                .expect("tokens"),
-            (BuildProfile::Debug, VideoToolboxMode::BasicPlayer)
+            parse_videotoolbox_tokens(&["playback".into()]).expect("playback mode"),
+            (BuildProfile::Debug, VideoToolboxMode::Playback)
         );
+        for removed in ["window", "basic-player"] {
+            assert!(parse_videotoolbox_tokens(&[removed.into()]).is_err());
+        }
         assert_eq!(
             parse_videotoolbox_tokens(&[]).expect("default tokens"),
             (BuildProfile::Debug, VideoToolboxMode::Loader)
         );
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn basic_player_log_scanner_handles_split_markers_and_nonzero_metrics() {
-        let mut scanner = BasicPlayerLogScanner::default();
-        scanner.scan(b"initialized desktop pla");
-        scanner.scan(b"yer\ndeadline_misses=0 dropped_outputs=000\n");
-        assert!(scanner.required_entries[0]);
-        assert!(!scanner.deadline_misses);
-        assert!(!scanner.dropped_outputs);
-
-        scanner.scan(b"deadline_misses=2 dropped_outputs=10\n");
-        assert!(scanner.deadline_misses);
-        assert!(scanner.dropped_outputs);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 name: flutter_host
 description: Flutter host app for Vesper Player federated plugin validation.
 publish_to: 'none'
-version: 0.13.0+1300
+version: 0.14.0+1400
 
 environment:
   sdk: ^3.11.4
@@ -12,6 +12,8 @@ dependencies:
   material_ui: ^1.11.1
   vesper_player:
     path: ../../lib/flutter/vesper_player
+  vesper_player_macos:
+    path: ../../lib/flutter/vesper_player_macos
   vesper_player_external_playback:
     path: ../../lib/flutter/vesper_player_external_playback
   vesper_player_remux_ffmpeg:

@@ -201,7 +201,8 @@ String formatBitRate(int value) {
 }
 
 String formatRate(double value) {
-  return value.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '.0');
+  final rate = value.toStringAsFixed(2);
+  return rate.endsWith('0') ? rate.substring(0, rate.length - 1) : rate;
 }
 
 String formatMillis(int value) {

@@ -24,7 +24,8 @@ pub enum MediaSourceProtocol {
     Flv,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
 pub struct MediaSource {
     uri: String,
 }

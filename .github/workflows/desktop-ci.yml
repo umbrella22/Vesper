@@ -29,6 +29,7 @@ on:
       - "crates/platform/common/**"
       - "crates/platform/desktop/**"
       - "examples/basic-player/**"
+      - "third_party/wgpui/**"
   push:
     branches:
       - main
@@ -60,6 +61,7 @@ on:
       - "crates/platform/common/**"
       - "crates/platform/desktop/**"
       - "examples/basic-player/**"
+      - "third_party/wgpui/**"
   workflow_dispatch:
 
 concurrency:
@@ -142,7 +144,7 @@ jobs:
         uses: ./.github/actions/install-linux-desktop-deps
 
       - name: Workspace check
-        run: cargo check --workspace ${{ env.LINUX_WORKSPACE_EXCLUDES }}
+        run: cargo check --workspace --exclude basic-player ${{ env.LINUX_WORKSPACE_EXCLUDES }}
 
   rust-shared-tests:
     name: Rust Shared Tests
@@ -205,7 +207,7 @@ jobs:
         run: |
           brew untap aws/tap >/dev/null 2>&1 || true
           brew update
-          brew install ffmpeg pkg-config
+          brew install ffmpeg mpv pkg-config
 
       - name: Install Windows FFmpeg toolchain via vcpkg
         if: runner.os == 'Windows'
@@ -315,8 +317,21 @@ jobs:
         shell: bash
         run: ./scripts/vesper desktop verify-decoder-videotoolbox loader
 
+      - name: Check desktop playback dependency boundary
+        shell: bash
+        run: |
+          tree=$(cargo tree --locked -p basic-player --edges normal,build --prefix none)
+          if grep -E '^(player-backend-ffmpeg|player-platform-(desktop|macos|windows|linux)|player-audio-cpal|player-render-vulkan|vesper-player-plugin-loader) ' <<< "$tree"; then
+            echo "A native SDK playback dependency reached basic-player" >&2
+            exit 1
+          fi
+
       - name: Example host check
-        run: cargo check -p basic-player -p player-ffi
+        run: cargo test --locked -p basic-player && cargo check -p player-ffi
+
+      - name: Test libmpv window frame delivery with PQ and HLG video
+        if: runner.os == 'macOS'
+        run: cargo test --locked -p player-host-desktop --test mpv_video lossless_hdr_ramp_retains_ten_bits_for_pq_and_hlg_and_reports_software_fallback -- --ignored --exact
 
       - name: Build C host smoke example
         if: runner.os == 'macOS'
@@ -327,22 +342,29 @@ jobs:
         shell: bash
         run: ./scripts/vesper desktop verify-remux
 
+      - name: Verify MP4 and MKV packet interleaving
+        if: runner.os == 'macOS'
+        run: cargo test --locked -p player-remux-ffmpeg --test assembly_interleaving -- --ignored
+
       - name: Build Vesper desktop demo
         if: github.event_name == 'workflow_dispatch'
         run: cargo build -p basic-player --release
 
       - name: Stage Vesper desktop artifact
-        if: github.event_name == 'workflow_dispatch' && runner.os != 'Windows'
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          DESKTOP_LABEL: ${{ matrix.label }}
         run: |
-          mkdir -p artifacts/desktop
-          cp target/release/basic-player artifacts/desktop/vesper-basic-player-${{ matrix.label }}
-
-      - name: Stage Vesper desktop artifact (Windows)
-        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force artifacts/desktop | Out-Null
-          Copy-Item target\release\basic-player.exe artifacts/desktop/vesper-basic-player-Windows.exe
+          set -euo pipefail
+          dest=artifacts/desktop
+          suffix=""
+          if [[ "$RUNNER_OS" == "Windows" ]]; then suffix=".exe"; fi
+          mkdir -p "$dest/third_party/wgpui/src/platform"
+          cp "target/release/basic-player$suffix" "$dest/vesper-basic-player-$DESKTOP_LABEL$suffix"
+          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$dest/"
+          cp third_party/wgpui/{LICENSE,VESPER.md} "$dest/third_party/wgpui/"
+          cp third_party/wgpui/src/platform/{clipboard_licenses,microsoft_terminal_license}.txt "$dest/third_party/wgpui/src/platform/"
 
       - name: Upload Vesper desktop artifact
         if: github.event_name == 'workflow_dispatch'

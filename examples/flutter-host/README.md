@@ -26,14 +26,31 @@ Use this example as a reference for:
 
 ## Host Workspaces
 
-The host is organized into three bottom-navigation workspaces:
+The mobile and macOS hosts share Play, Library and Downloads. On mobile,
+the Lab tab also provides diagnostics, external playback and plugin tools.
 
-- `Play` keeps the player stage, theme control, quick source actions, system
-  playback / Picture in Picture, and compact queue focused on the first
-  workflow.
-- `Diagnostics` contains the session summary, bounded event log, Dolby
-  catalog, plugin diagnostics, HDR evidence capture, and resilience controls.
-- `Downloads` stays isolated for download regression testing.
+### macOS window
+
+- Open a local file with `⌘O`, drop one or more files onto the window, or open
+  an HTTP(S) address. A multi-file drop starts the first video and adds the
+  remaining files to the queue.
+- Move the pointer over the picture to reveal the controls. Drag the timeline
+  to seek, press Space to play or pause, or use the left and right arrow keys
+  to move ten seconds. The volume button offers a slider and mute toggle.
+  The up and down arrows adjust session volume, and M toggles mute. The
+  floating bar also offers speed, audio track and subtitle selection. Sources
+  that declare external subtitles list them alongside embedded tracks.
+- Open Library or Downloads while a video plays. Return to Play to reattach
+  the picture. Continue Watching and the recent list in Library restore the
+  saved position of seekable media after reopening the app.
+- In Downloads, enter a media URL to create a task. Interrupted transfers
+  reappear as paused after a restart. Completed tasks can play from disk or
+  reveal their file in Finder. Removing a task offers Undo.
+
+The navigation sidebar collapses to icons and switches to a bottom bar in
+narrow windows. The macOS example requires a host-installed shared libmpv.
+See the [build instructions](../../lib/flutter/vesper_player_macos/README.md#build-the-example)
+and [download storage details](../../lib/flutter/vesper_player_macos/README.md#offline-downloads).
 
 Dolby presets default to ad-hoc `Play now`, which starts that preset without
 changing the real playback queue. A preset enters continuous playback only when

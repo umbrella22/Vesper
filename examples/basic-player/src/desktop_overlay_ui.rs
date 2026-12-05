@@ -1,13 +1,18 @@
+mod bitmap;
+
+use crate::desktop_transport as transport;
+use bitmap::glyph_rows;
+
 use player_render_wgpu::{
-    PlaybackControl, PlaybackOverlayPrimitive, PlaybackUiAction, PlaybackUiLayout, RgbaOverlayFrame,
+    PlaybackOverlayPrimitive, PlaybackUiAction, PlaybackUiLayout, RgbaOverlayFrame,
 };
 use player_runtime::PlayerSnapshot;
 
 use crate::desktop_symbols::DesktopSymbol;
 use crate::desktop_typography as typography;
 use crate::desktop_ui::{
-    CONTROL_RATES, ControlAction, DesktopOverlayViewModel, DesktopSidebarTab,
-    DesktopUiLayoutMetrics, DesktopUiRect, DesktopUiViewModel, SeekPreview, format_duration,
+    ControlAction, DesktopOverlayViewModel, DesktopSidebarTab, DesktopUiRect, DesktopUiViewModel,
+    SeekPreview, format_duration,
 };
 
 const MIN_OVERLAY_DESIGN_WIDTH: f64 = 960.0;
@@ -390,164 +395,11 @@ fn overlay_layout(
         height: 48,
     };
 
-    let metrics = DesktopUiLayoutMetrics::for_surface(stage_width, frame_height)?;
-    let control_bar_width = stage_width
-        .saturating_mul(34)
-        .saturating_div(100)
-        .clamp(300, 420)
-        .min(stage_width.saturating_sub(48));
-    let control_bar_height = 84;
-    let control_bar_rect = DesktopUiRect {
-        x: stage_width
-            .saturating_div(2)
-            .saturating_sub(control_bar_width.saturating_div(2)),
-        y: frame_height
-            .saturating_sub(control_bar_height)
-            .saturating_sub(28),
-        width: control_bar_width,
-        height: control_bar_height,
-    };
+    let playback_layout =
+        transport::layout(stage_width, frame_height, |s| bitmap::label_width(s, 1))?;
+    let control_bar_rect = playback_layout.bar_rect;
+    let progress_rect = playback_layout.progress_rect;
     let mut buttons = Vec::new();
-    let mut playback_controls = Vec::new();
-    let control_content_rect = DesktopUiRect {
-        x: control_bar_rect.x.saturating_add(16),
-        y: control_bar_rect.y.saturating_add(14),
-        width: control_bar_rect.width.saturating_sub(32),
-        height: control_bar_rect.height.saturating_sub(28),
-    };
-
-    let rate_gap = (metrics.gap / 2).max(6);
-    let rate_height = 20;
-    let top_row_y = control_bar_rect
-        .y
-        .saturating_sub(rate_height)
-        .saturating_sub(10);
-    let rate_widths = CONTROL_RATES
-        .iter()
-        .map(|(_, label)| measure_text(label, 1).saturating_add(14).max(32))
-        .collect::<Vec<_>>();
-    let total_rate_width = rate_widths.iter().sum::<u32>()
-        + rate_gap.saturating_mul(rate_widths.len().saturating_sub(1) as u32);
-    let mut rate_x = control_bar_rect
-        .x
-        .saturating_add(control_bar_rect.width.saturating_sub(total_rate_width) / 2);
-    for ((&(rate, _), width), index) in CONTROL_RATES
-        .iter()
-        .zip(rate_widths.iter().copied())
-        .zip(0..CONTROL_RATES.len())
-    {
-        playback_controls.push(PlaybackControl {
-            rect: DesktopUiRect {
-                x: rate_x,
-                y: top_row_y,
-                width,
-                height: rate_height,
-            },
-            action: PlaybackUiAction::SetRate(rate),
-        });
-        if index + 1 < CONTROL_RATES.len() {
-            rate_x = rate_x.saturating_add(width + rate_gap);
-        }
-    }
-
-    let progress_label_width = measure_text("00:00", 1).saturating_add(10);
-    let progress_rect = DesktopUiRect {
-        x: control_content_rect
-            .x
-            .saturating_add(progress_label_width)
-            .saturating_add(10),
-        y: control_bar_rect
-            .y
-            .saturating_add(control_bar_rect.height)
-            .saturating_sub(24),
-        width: control_content_rect
-            .width
-            .saturating_sub(progress_label_width.saturating_mul(2))
-            .saturating_sub(20),
-        height: metrics.progress_height.max(4),
-    };
-    let progress_hit_top = metrics.progress_hit_slop_top.saturating_add(4);
-    let progress_hit_bottom = metrics.progress_hit_slop_bottom.saturating_add(8);
-    let progress_hit_y = progress_rect.y.saturating_sub(progress_hit_top);
-    let progress_hit_bottom_y = progress_rect
-        .y
-        .saturating_add(progress_rect.height)
-        .saturating_add(progress_hit_bottom)
-        .min(frame_height);
-    let progress_hit_rect = DesktopUiRect {
-        x: progress_rect.x,
-        y: progress_hit_y,
-        width: progress_rect.width,
-        height: progress_hit_bottom_y.saturating_sub(progress_hit_y),
-    };
-
-    let primary_size = 28;
-    let secondary_size = 22;
-    let utility_size = 18;
-    let control_gap = 10;
-    let utility_gap = 8;
-    let transport_top_y = control_bar_rect.y.saturating_add(16);
-    let button_specs = [
-        (ControlAction::SeekStart, ButtonStyle::Utility, utility_size),
-        (
-            ControlAction::SeekBack,
-            ButtonStyle::TransportSecondary,
-            secondary_size,
-        ),
-        (
-            ControlAction::TogglePause,
-            ButtonStyle::TransportPrimary,
-            primary_size,
-        ),
-        (
-            ControlAction::SeekForward,
-            ButtonStyle::TransportSecondary,
-            secondary_size,
-        ),
-        (ControlAction::SeekEnd, ButtonStyle::Utility, utility_size),
-        (ControlAction::Stop, ButtonStyle::Utility, utility_size),
-    ];
-    let transport_width =
-        button_specs
-            .iter()
-            .enumerate()
-            .fold(0_u32, |width, (index, (_, style, size))| {
-                let gap = if index == 0 {
-                    0
-                } else if matches!(style, ButtonStyle::Utility) {
-                    utility_gap
-                } else {
-                    control_gap
-                };
-                width.saturating_add(gap).saturating_add(*size)
-            });
-    let mut current_x = control_bar_rect
-        .x
-        .saturating_add(control_bar_rect.width.saturating_sub(transport_width) / 2);
-    for (index, (action, style, size)) in button_specs.iter().enumerate() {
-        if index > 0 {
-            let gap = if matches!(style, ButtonStyle::Utility) {
-                utility_gap
-            } else {
-                control_gap
-            };
-            current_x = current_x.saturating_add(gap);
-        }
-        let y = transport_top_y.saturating_add(primary_size.saturating_sub(*size) / 2);
-        playback_controls.push(PlaybackControl {
-            rect: DesktopUiRect {
-                x: current_x,
-                y,
-                width: *size,
-                height: *size,
-            },
-            action: (*action)
-                .as_playback_action()
-                .expect("transport action must be renderer-owned"),
-        });
-        current_x = current_x.saturating_add(*size);
-    }
-
     let sidebar_padding = 20;
     let column_width = sidebar_rect.width.saturating_sub(sidebar_padding * 2);
     let header_rect = DesktopUiRect {
@@ -661,14 +513,6 @@ fn overlay_layout(
         }
     }
 
-    let playback_layout = PlaybackUiLayout::from_parts(
-        metrics,
-        control_bar_rect,
-        progress_rect,
-        progress_hit_rect,
-        playback_controls,
-    );
-
     Some(SidebarLayout {
         sidebar_rect,
         stage_width,
@@ -682,6 +526,20 @@ fn overlay_layout(
         content_y,
         buttons,
     })
+}
+
+#[cfg(feature = "window-tests")]
+pub(crate) fn reference_button(
+    width: u32,
+    height: u32,
+    model: &DesktopOverlayViewModel,
+    action: ControlAction,
+) -> Option<DesktopUiRect> {
+    overlay_layout(width, height, model)?
+        .buttons
+        .into_iter()
+        .find(|button| button.action == action)
+        .map(|button| button.rect)
 }
 
 fn download_card_buttons(
@@ -2669,12 +2527,7 @@ fn measure_text(text: &str, scale: u32) -> u32 {
     if SidebarText::active() {
         return typography::measure(text, scale);
     }
-    let glyph_width = 5 * scale;
-    let spacing = scale;
-    let char_count = text.chars().count() as u32;
-    char_count
-        .saturating_mul(glyph_width.saturating_add(spacing))
-        .saturating_sub(spacing.min(glyph_width.saturating_add(spacing)))
+    bitmap::label_width(text, scale)
 }
 
 fn fit_text_to_width(
@@ -2775,153 +2628,6 @@ fn draw_text(
                 );
             }
         }
-    }
-}
-
-fn glyph_rows(character: char) -> Option<[u8; 7]> {
-    match character.to_ascii_uppercase() {
-        'A' => Some([
-            0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
-        ]),
-        'B' => Some([
-            0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110,
-        ]),
-        'C' => Some([
-            0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110,
-        ]),
-        'D' => Some([
-            0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110,
-        ]),
-        'E' => Some([
-            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111,
-        ]),
-        'F' => Some([
-            0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000,
-        ]),
-        'G' => Some([
-            0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01111,
-        ]),
-        'H' => Some([
-            0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001,
-        ]),
-        'I' => Some([
-            0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b11111,
-        ]),
-        'J' => Some([
-            0b11111, 0b00010, 0b00010, 0b00010, 0b10010, 0b10010, 0b01100,
-        ]),
-        'K' => Some([
-            0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001,
-        ]),
-        'L' => Some([
-            0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111,
-        ]),
-        'M' => Some([
-            0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001,
-        ]),
-        'N' => Some([
-            0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001, 0b10001,
-        ]),
-        'O' => Some([
-            0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
-        ]),
-        'P' => Some([
-            0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000,
-        ]),
-        'Q' => Some([
-            0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101,
-        ]),
-        'R' => Some([
-            0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001,
-        ]),
-        'S' => Some([
-            0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110,
-        ]),
-        'T' => Some([
-            0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
-        ]),
-        'U' => Some([
-            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110,
-        ]),
-        'V' => Some([
-            0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100,
-        ]),
-        'W' => Some([
-            0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b10101, 0b01010,
-        ]),
-        'X' => Some([
-            0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b01010, 0b10001,
-        ]),
-        'Y' => Some([
-            0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
-        ]),
-        'Z' => Some([
-            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111,
-        ]),
-        '0' => Some([
-            0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110,
-        ]),
-        '1' => Some([
-            0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
-        ]),
-        '2' => Some([
-            0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111,
-        ]),
-        '3' => Some([
-            0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110,
-        ]),
-        '4' => Some([
-            0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010,
-        ]),
-        '5' => Some([
-            0b11111, 0b10000, 0b10000, 0b11110, 0b00001, 0b00001, 0b11110,
-        ]),
-        '6' => Some([
-            0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110,
-        ]),
-        '7' => Some([
-            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000,
-        ]),
-        '8' => Some([
-            0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110,
-        ]),
-        '9' => Some([
-            0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b11100,
-        ]),
-        ':' => Some([
-            0b00000, 0b00100, 0b00100, 0b00000, 0b00100, 0b00100, 0b00000,
-        ]),
-        '.' => Some([
-            0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00100, 0b00100,
-        ]),
-        '/' => Some([
-            0b00001, 0b00010, 0b00010, 0b00100, 0b01000, 0b01000, 0b10000,
-        ]),
-        '[' => Some([
-            0b01110, 0b01000, 0b01000, 0b01000, 0b01000, 0b01000, 0b01110,
-        ]),
-        ']' => Some([
-            0b01110, 0b00010, 0b00010, 0b00010, 0b00010, 0b00010, 0b01110,
-        ]),
-        '<' => Some([
-            0b00010, 0b00100, 0b01000, 0b10000, 0b01000, 0b00100, 0b00010,
-        ]),
-        '>' => Some([
-            0b01000, 0b00100, 0b00010, 0b00001, 0b00010, 0b00100, 0b01000,
-        ]),
-        '|' => Some([
-            0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100,
-        ]),
-        '-' => Some([
-            0b00000, 0b00000, 0b00000, 0b11111, 0b00000, 0b00000, 0b00000,
-        ]),
-        '_' => Some([
-            0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b11111,
-        ]),
-        ' ' => Some([
-            0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000, 0b00000,
-        ]),
-        _ => None,
     }
 }
 

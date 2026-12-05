@@ -6,6 +6,23 @@ import '../player/example_player_models.dart';
 import '../player/example_player_sections.dart';
 import '../shell/example_host_strings.dart';
 
+SnackBar downloadRemovalSnackBar(
+  int taskId,
+  ExampleHostStrings strings,
+  VoidCallback onUndo,
+) {
+  return SnackBar(
+    key: ValueKey<String>('download-removed-$taskId'),
+    content: Text(strings[ExampleHostText.downloadRemoved]),
+    duration: const Duration(seconds: 4),
+    persist: false,
+    action: SnackBarAction(
+      label: strings[ExampleHostText.undo],
+      onPressed: onUndo,
+    ),
+  );
+}
+
 final class ExamplePendingDownloadTask {
   const ExamplePendingDownloadTask({
     required this.requestId,
@@ -309,7 +326,7 @@ class _ExampleDownloadTaskRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = ExampleHostStrings.of(context);
-    final primaryActionLabel = _downloadPrimaryActionLabel(task.state, strings);
+    final primaryActionLabel = downloadPrimaryActionLabel(task.state, strings);
     final canSaveToGallery =
         task.assetIndex.completedPath?.trim().isNotEmpty ?? false;
     final requiresExport =
@@ -342,7 +359,7 @@ class _ExampleDownloadTaskRow extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'assetId: ${task.assetId} · '
-            '${_downloadStateLabel(task.state, strings)}',
+            '${downloadStateLabel(task.state, strings)}',
             style: theme.textTheme.bodySmall?.copyWith(
               color: palette.body,
               height: 1.45,
@@ -350,7 +367,7 @@ class _ExampleDownloadTaskRow extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            _downloadProgressSummary(task, strings),
+            downloadProgressSummary(task, strings),
             style: theme.textTheme.bodySmall?.copyWith(
               color: palette.body,
               height: 1.45,
@@ -445,7 +462,7 @@ class _ExampleDownloadTaskRow extends StatelessWidget {
   }
 }
 
-String _downloadStateLabel(
+String downloadStateLabel(
   VesperDownloadState state,
   ExampleHostStrings strings,
 ) {
@@ -461,7 +478,7 @@ String _downloadStateLabel(
   }];
 }
 
-String? _downloadPrimaryActionLabel(
+String? downloadPrimaryActionLabel(
   VesperDownloadState state,
   ExampleHostStrings strings,
 ) {
@@ -478,7 +495,7 @@ String? _downloadPrimaryActionLabel(
   return key == null ? null : strings[key];
 }
 
-String _downloadProgressSummary(
+String downloadProgressSummary(
   VesperDownloadTaskSnapshot task,
   ExampleHostStrings strings,
 ) {
@@ -489,4 +506,20 @@ String _downloadProgressSummary(
   final bytesText =
       '${formatDownloadBytes(task.progress.receivedBytes)} / ${formatDownloadBytes(task.progress.totalBytes)}';
   return '$ratioText · $bytesText';
+}
+
+Future<bool> runDownloadPrimaryAction(
+  VesperDownloadManager manager,
+  VesperDownloadTaskSnapshot task,
+) {
+  return switch (task.state) {
+    VesperDownloadState.queued ||
+    VesperDownloadState.failed => manager.startTask(task.taskId),
+    VesperDownloadState.preparing ||
+    VesperDownloadState.downloading => manager.pauseTask(task.taskId),
+    VesperDownloadState.paused => manager.resumeTask(task.taskId),
+    VesperDownloadState.completed ||
+    VesperDownloadState.removed ||
+    VesperDownloadState.unknown => Future.value(true),
+  };
 }

@@ -55,6 +55,7 @@ enum VesperPlayerBackendFamily {
   macosFfi,
   softwareFallback,
   fakeDemo,
+  desktopLibmpv,
 }
 
 enum VesperPlayerRenderSurfaceKind { auto, textureView, surfaceView }

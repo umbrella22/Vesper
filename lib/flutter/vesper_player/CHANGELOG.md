@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-06
+
+- Add capability-gated session volume and mute controls and first-frame
+  observations for desktop playback.
+- Display the Linux and Windows source plugin's native texture in
+  `VesperPlayerView`.
+- Support progressive HTTP playback headers and external subtitle selection in
+  the macOS preview through the existing source and track APIs.
+
 ## 0.13.0 - 2026-12-03
 
 ## 0.12.1 - 2026-12-03

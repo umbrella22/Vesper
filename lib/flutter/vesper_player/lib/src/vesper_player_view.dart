@@ -12,6 +12,7 @@ import 'vesper_player_controller.dart';
 
 part 'view/viewport_binding_observer.dart';
 part 'view/platform_view_constants.dart';
+part 'view/desktop_texture_view.dart';
 
 const Duration _scrollingViewportReportInterval = Duration(milliseconds: 160);
 
@@ -110,7 +111,8 @@ class _VesperPlayerViewState extends State<VesperPlayerView> {
   bool get _usesPlatformView =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
   @override
   void initState() {
@@ -164,9 +166,27 @@ class _VesperPlayerViewState extends State<VesperPlayerView> {
   @override
   Widget build(BuildContext context) {
     _scheduleViewportReport();
-    final baseLayer = _usesPlatformView
-        ? _buildPlatformBaseLayer()
-        : const ColoredBox(color: Color(0x00000000));
+    final int? texture;
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.windows)) {
+      final platform = widget.controller.platformForSequence;
+      texture = platform is VesperPlayerTextureProvider
+          ? (platform as VesperPlayerTextureProvider)
+              .videoTextureId(widget.controller.playerId)
+          : null;
+    } else {
+      texture = null;
+    }
+    final baseLayer = texture != null && widget.visible
+        ? _DesktopTextureView(
+            key: ObjectKey(widget.controller),
+            texture: texture,
+            controller: widget.controller,
+            onGeometry: _deliverGeometry)
+        : _usesPlatformView
+            ? _buildPlatformBaseLayer()
+            : const ColoredBox(color: Color(0x00000000));
 
     return SizeChangedLayoutNotifier(
       child: KeyedSubtree(
@@ -181,6 +201,18 @@ class _VesperPlayerViewState extends State<VesperPlayerView> {
     return widget.visible
         ? switch (defaultTargetPlatform) {
             TargetPlatform.android => _buildAndroidPlatformView(),
+            TargetPlatform.macOS => AppKitView(
+                key: ValueKey<String>(
+                  'vesper_player_macos_${widget.controller.playerId}',
+                ),
+                viewType: _platformViewType,
+                creationParams: <String, Object?>{
+                  'playerId': widget.controller.playerId,
+                },
+                creationParamsCodec: const StandardMessageCodec(),
+                onPlatformViewCreated: (id) => _observeGeometry(id, generation),
+                hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+              ),
             TargetPlatform.iOS => UiKitView(
                 key: ValueKey<String>(
                   'vesper_player_ios_${widget.controller.playerId}',

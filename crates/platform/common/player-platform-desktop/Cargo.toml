@@ -9,11 +9,10 @@ rust-version.workspace = true
 anyhow.workspace = true
 player-audio-cpal = { path = "../../../audio/player-audio-cpal" }
 player-backend-ffmpeg = { path = "../../../backend/player-backend-ffmpeg" }
-player-download = { path = "../../../core/player-download" }
+player-desktop-download = { path = "../player-desktop-download" }
 player-model = { path = "../../../model/player-model" }
 player-plugin = { package = "vesper-player-plugin", path = "../../../plugin/player-plugin" }
 player-plugin-loader = { package = "vesper-player-plugin-loader", path = "../../../plugin/player-plugin-loader" }
-player-remux-ffmpeg = { path = "../../../plugin-remux/player-remux-ffmpeg" }
 player-runtime = { path = "../../../core/player-runtime" }
 tracing.workspace = true
 

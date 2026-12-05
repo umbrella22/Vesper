@@ -18,6 +18,82 @@ pub fn parse_mpd_with_base_uri(
     manifest_uri: Option<&str>,
 ) -> DashHlsResult<DashManifest> {
     let document = parse_xml_document(input)?;
+    parse_document(&document, manifest_uri, None)
+}
+
+/// A single-file manifest and its ordered, representation-level alternative media locations.
+pub struct SingleFileDashVod {
+    pub manifest: DashManifest,
+    pub alternate_base_urls: HashMap<String, Vec<String>>,
+}
+
+/// Parses a single-period VOD in which each audio or video representation is
+/// one self-contained ISO BMFF resource with its own initialization and index.
+pub fn parse_single_file_vod(input: &str) -> DashHlsResult<SingleFileDashVod> {
+    let document = parse_xml_document(input)?;
+    fn outside_single_file_profile(node: &XmlNode) -> bool {
+        match node.local_name() {
+            "ContentProtection" | "SegmentList" | "SegmentTemplate" | "RepresentationIndex" => true,
+            "Initialization" if node.attr("sourceURL").is_some() => true,
+            "Representation" if node.attr("id").is_none_or(|id| id.trim().is_empty()) => true,
+            "SegmentBase"
+                if node
+                    .attr("presentationTimeOffset")
+                    .is_some_and(|v| parse_u64(v) != Some(0)) =>
+            {
+                true
+            }
+            "Period"
+                if node
+                    .attr("start")
+                    .is_some_and(|v| parse_iso8601_duration_seconds(v) != Some(0.0)) =>
+            {
+                true
+            }
+            _ => node.children.iter().any(outside_single_file_profile),
+        }
+    }
+    let unsupported =
+        || DashHlsError::UnsupportedMpd("expected clear single-file SegmentBase VOD".into());
+    if outside_single_file_profile(&document) {
+        return Err(unsupported());
+    }
+    let mut alternate_base_urls = HashMap::new();
+    let manifest = parse_document(&document, None, Some(&mut alternate_base_urls))?;
+    let [period] = manifest.periods.as_slice() else {
+        return Err(unsupported());
+    };
+    if manifest.manifest_type != DashManifestType::Static
+        || !manifest.duration_ms.is_some_and(|d| d > 0)
+        || period.adaptation_sets.is_empty()
+        || period.adaptation_sets.iter().any(|set| {
+            let mime = match set.kind {
+                DashAdaptationKind::Video => "video/mp4",
+                DashAdaptationKind::Audio => "audio/mp4",
+                _ => return true,
+            };
+            set.representations.is_empty()
+                || set.representations.iter().any(|rep| {
+                    !rep.mime_type.eq_ignore_ascii_case(mime)
+                        || rep.segment_base.is_none()
+                        || rep.codecs.is_empty()
+                        || rep.base_url.is_empty()
+                })
+        })
+    {
+        return Err(unsupported());
+    }
+    Ok(SingleFileDashVod {
+        manifest,
+        alternate_base_urls,
+    })
+}
+
+fn parse_document(
+    document: &XmlNode,
+    manifest_uri: Option<&str>,
+    mut alternates: Option<&mut HashMap<String, Vec<String>>>,
+) -> DashHlsResult<DashManifest> {
     let mpd = document
         .children
         .iter()
@@ -44,7 +120,7 @@ pub fn parse_mpd_with_base_uri(
 
     let mut periods = Vec::new();
     for period in mpd.children_named("Period") {
-        periods.push(parse_period(period, &mpd_base)?);
+        periods.push(parse_period(period, &mpd_base, alternates.as_deref_mut())?);
     }
 
     if periods.is_empty() {
@@ -75,7 +151,11 @@ fn parse_manifest_type(value: &str) -> DashHlsResult<DashManifestType> {
     )))
 }
 
-fn parse_period(node: &XmlNode, inherited_base_uri: &str) -> DashHlsResult<DashPeriod> {
+fn parse_period(
+    node: &XmlNode,
+    inherited_base_uri: &str,
+    mut alternates: Option<&mut HashMap<String, Vec<String>>>,
+) -> DashHlsResult<DashPeriod> {
     let period_base = child_text(node, "BaseURL")
         .map(|base| resolve_uri(inherited_base_uri, base))
         .transpose()?
@@ -83,7 +163,11 @@ fn parse_period(node: &XmlNode, inherited_base_uri: &str) -> DashHlsResult<DashP
     let mut adaptation_sets = Vec::new();
 
     for adaptation in node.children_named("AdaptationSet") {
-        adaptation_sets.push(parse_adaptation_set(adaptation, &period_base)?);
+        adaptation_sets.push(parse_adaptation_set(
+            adaptation,
+            &period_base,
+            alternates.as_deref_mut(),
+        )?);
     }
 
     Ok(DashPeriod {
@@ -95,6 +179,7 @@ fn parse_period(node: &XmlNode, inherited_base_uri: &str) -> DashHlsResult<DashP
 fn parse_adaptation_set(
     node: &XmlNode,
     inherited_base_uri: &str,
+    mut alternates: Option<&mut HashMap<String, Vec<String>>>,
 ) -> DashHlsResult<DashAdaptationSet> {
     let adaptation_base = child_text(node, "BaseURL")
         .map(|base| resolve_uri(inherited_base_uri, base))
@@ -154,6 +239,18 @@ fn parse_adaptation_set(
             .map(|base| resolve_uri(&adaptation_base, base))
             .transpose()?
             .unwrap_or_else(|| adaptation_base.clone());
+        if let Some(alternates) = alternates.as_deref_mut() {
+            let urls = representation
+                .children_named("BaseURL")
+                .map(|child| child.text.trim())
+                .filter(|value| !value.is_empty())
+                .skip(1)
+                .map(|value| resolve_uri(&adaptation_base, value))
+                .collect::<DashHlsResult<Vec<_>>>()?;
+            if !urls.is_empty() {
+                alternates.insert(id.clone(), urls);
+            }
+        }
         let representation_mime_type = representation
             .attr("mimeType")
             .map(str::to_owned)
@@ -450,7 +547,15 @@ fn parse_byte_range(value: &str) -> DashHlsResult<ByteRange> {
 }
 
 fn parse_iso8601_duration_ms(value: &str) -> Option<u64> {
+    let seconds = parse_iso8601_duration_seconds(value)?;
+    (seconds > 0.0).then(|| (seconds * 1000.0).round() as u64)
+}
+
+fn parse_iso8601_duration_seconds(value: &str) -> Option<f64> {
     let rest = value.strip_prefix('P')?;
+    if rest.is_empty() {
+        return None;
+    }
     let (date, time) = match rest.split_once('T') {
         Some((_, "")) => return None,
         Some(parts) => parts,
@@ -491,10 +596,7 @@ fn parse_iso8601_duration_ms(value: &str) -> Option<u64> {
             return None;
         }
     }
-    if !seconds.is_finite() || seconds <= 0.0 {
-        return None;
-    }
-    Some((seconds * 1000.0).round() as u64)
+    seconds.is_finite().then_some(seconds)
 }
 
 fn parse_u64(value: &str) -> Option<u64> {

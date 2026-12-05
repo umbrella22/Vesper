@@ -7,6 +7,8 @@ final class VesperPlayerSnapshot {
     required this.sourceLabel,
     required this.playbackState,
     required this.playbackRate,
+    this.volume = 1.0,
+    this.muted = false,
     required this.isBuffering,
     required this.isInterrupted,
     required this.hasVideoSurface,
@@ -46,6 +48,8 @@ final class VesperPlayerSnapshot {
         sourceLabel = '',
         playbackState = VesperPlaybackState.ready,
         playbackRate = 1.0,
+        volume = 1.0,
+        muted = false,
         isBuffering = false,
         isInterrupted = false,
         hasVideoSurface = false,
@@ -137,6 +141,8 @@ final class VesperPlayerSnapshot {
         VesperPlaybackState.ready,
       ),
       playbackRate: _decodeDouble(map, 'playbackRate') ?? 1.0,
+      volume: _decodeDouble(map, 'volume') ?? 1.0,
+      muted: _decodeBool(map, 'muted'),
       isBuffering: _decodeBool(map, 'isBuffering'),
       isInterrupted: _decodeBool(map, 'isInterrupted'),
       hasVideoSurface: _decodeBool(map, 'hasVideoSurface'),
@@ -209,6 +215,10 @@ final class VesperPlayerSnapshot {
   final String sourceLabel;
   final VesperPlaybackState playbackState;
   final double playbackRate;
+
+  /// Session gain in the range 0..1, independent of device output volume.
+  final double volume;
+  final bool muted;
   final bool isBuffering;
   final bool isInterrupted;
   final bool hasVideoSurface;
@@ -267,6 +277,8 @@ final class VesperPlayerSnapshot {
     String? sourceLabel,
     VesperPlaybackState? playbackState,
     double? playbackRate,
+    double? volume,
+    bool? muted,
     bool? isBuffering,
     bool? isInterrupted,
     bool? hasVideoSurface,
@@ -326,6 +338,8 @@ final class VesperPlayerSnapshot {
       sourceLabel: sourceLabel ?? this.sourceLabel,
       playbackState: playbackState ?? this.playbackState,
       playbackRate: playbackRate ?? this.playbackRate,
+      volume: volume ?? this.volume,
+      muted: muted ?? this.muted,
       isBuffering: isBuffering ?? this.isBuffering,
       isInterrupted: isInterrupted ?? this.isInterrupted,
       hasVideoSurface: hasVideoSurface ?? this.hasVideoSurface,
@@ -366,6 +380,8 @@ final class VesperPlayerSnapshot {
       'sourceLabel': sourceLabel,
       'playbackState': playbackState.name,
       'playbackRate': playbackRate,
+      'volume': volume,
+      'muted': muted,
       'isBuffering': isBuffering,
       'isInterrupted': isInterrupted,
       'hasVideoSurface': hasVideoSurface,

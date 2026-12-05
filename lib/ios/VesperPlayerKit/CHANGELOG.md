@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-06
+
 ## 0.13.0 - 2026-12-03
 
 - Build the optional remux and source normalizer frameworks against FFmpeg 9.1. The corresponding source archive and checksums ship with the release.

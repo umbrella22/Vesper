@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-06
+
 ## 0.13.0 - 2026-12-03
 
 - Build the AARs with Kotlin 2.4.21. Kotlin consumers need a compiler that reads Kotlin 2.4 metadata. The minimum Android API level is 26.

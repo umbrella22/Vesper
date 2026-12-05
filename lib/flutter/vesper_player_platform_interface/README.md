@@ -18,6 +18,11 @@ observation with an independent monotonic startup duration.
 
 ### Platform abstraction
 
+Adapters with independent player gain and mute implement `setVolume` and
+`setMuted` and report `supportsSessionVolume`. Snapshots expose the normalized
+gain (0–1) and the separate mute flag. An older adapter defaults to
+`supportsSessionVolume == false`, gain 1 and mute off.
+
 - `VesperPlayerPlatform`: the abstract base class every platform package must extend
 - `VesperPlatformCreateResult`: the result type returned by `createPlayer`
 - `VesperBenchmarkConfiguration`: opt-in benchmark capture and console logging settings forwarded by `createPlayer`

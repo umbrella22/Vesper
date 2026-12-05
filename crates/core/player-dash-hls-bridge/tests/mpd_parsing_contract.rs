@@ -1,8 +1,57 @@
 use player_dash_hls_bridge::{
-    dash::{DashAdaptationKind, parse_mpd, parse_mpd_with_base_uri},
+    dash::{DashAdaptationKind, parse_mpd, parse_mpd_with_base_uri, parse_single_file_vod},
     ops::{execute_json, template_segments},
 };
 use serde_json::{Value, json};
+
+#[test]
+fn single_file_vod_keeps_manifest_identity_and_requires_self_contained_tracks() {
+    let mpd = r#"<MPD type="static" mediaPresentationDuration="PT3S"><Period start="PT0S">
+        <AdaptationSet mimeType="video/mp4" codecs="avc1">
+          <BaseURL>https://media.invalid/v/</BaseURL>
+          <SegmentBase indexRange="64-95" presentationTimeOffset="00"><Initialization range="0-63"/></SegmentBase>
+          <Representation id="video/1&amp;main"><BaseURL>first/main.mp4</BaseURL><BaseURL>backup.mp4</BaseURL></Representation>
+        </AdaptationSet></Period></MPD>"#;
+    let parsed = parse_single_file_vod(mpd).unwrap();
+    let rep = &parsed.manifest.periods[0].adaptation_sets[0].representations[0];
+    assert_eq!(rep.id, "video/1&main");
+    assert_eq!(rep.base_url, "https://media.invalid/v/first/main.mp4");
+    assert_eq!(
+        parsed.alternate_base_urls[&rep.id],
+        ["https://media.invalid/v/backup.mp4"]
+    );
+    for (original, replacement) in [
+        ("static", "dynamic"),
+        ("</Period>", "</Period><Period/>"),
+        ("PT0S", "PT1S"),
+        ("</Representation>", "<ContentProtection/></Representation>"),
+        ("</Representation>", "<SegmentList/></Representation>"),
+        (
+            "</Representation>",
+            "<SegmentTemplate media=\"seq-$Number$.m4s\"/></Representation>",
+        ),
+        (
+            "<Initialization ",
+            "<Initialization sourceURL=\"other.mp4\" ",
+        ),
+        (
+            "</SegmentBase>",
+            "<RepresentationIndex sourceURL=\"other.sidx\"/></SegmentBase>",
+        ),
+        (
+            "presentationTimeOffset=\"00\"",
+            "presentationTimeOffset=\"90\"",
+        ),
+        ("indexRange=", "absent="),
+        ("video/mp4", "video/webm"),
+        ("id=\"video/1&amp;main\"", ""),
+    ] {
+        assert!(
+            parse_single_file_vod(&mpd.replace(original, replacement)).is_err(),
+            "{replacement}"
+        );
+    }
+}
 
 #[test]
 fn representation_mime_types_reach_playable_selection() {

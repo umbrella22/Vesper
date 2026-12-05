@@ -43,9 +43,33 @@ pub struct Yuv420pVideoFrame {
     pub bytes: Vec<u8>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HdrTransfer {
+    Pq,
+    Hlg,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HdrPrimaries {
+    Bt2020,
+    Bt709,
+    DisplayP3,
+}
+
+/// Full-range transfer-encoded RGBA, with four native-endian 16-bit channels per pixel.
+#[derive(Debug, Clone)]
+pub struct HdrVideoFrame {
+    pub width: u32,
+    pub height: u32,
+    pub bytes: Vec<u8>,
+    pub transfer: HdrTransfer,
+    pub primaries: HdrPrimaries,
+}
+
 #[derive(Debug, Clone)]
 pub enum VideoFrameTexture {
     Rgba(RgbaVideoFrame),
+    Hdr(HdrVideoFrame),
     Yuv420p(Yuv420pVideoFrame),
 }
 

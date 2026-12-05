@@ -87,16 +87,7 @@ extension _PlayerHostDownloadActions on _PlayerHostPageState {
     VesperDownloadManager manager,
     VesperDownloadTaskSnapshot task,
   ) async {
-    final succeeded = switch (task.state) {
-      VesperDownloadState.queued ||
-      VesperDownloadState.failed => await manager.startTask(task.taskId),
-      VesperDownloadState.preparing ||
-      VesperDownloadState.downloading => await manager.pauseTask(task.taskId),
-      VesperDownloadState.paused => await manager.resumeTask(task.taskId),
-      VesperDownloadState.completed ||
-      VesperDownloadState.removed ||
-      VesperDownloadState.unknown => true,
-    };
+    final succeeded = await runDownloadPrimaryAction(manager, task);
     if (!mounted || succeeded) {
       return;
     }

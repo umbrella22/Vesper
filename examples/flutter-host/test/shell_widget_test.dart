@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_host/src/download/example_download_sections.dart';
 import 'package:flutter_host/src/shell/example_host_navigation.dart';
 import 'package:flutter_host/src/shell/example_host_shell.dart';
 import 'package:flutter_host/src/shell/example_host_strings.dart';
@@ -73,6 +74,41 @@ Future<void> _systemBack(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('download removal can be undone or commits after the timeout', (
+    tester,
+  ) async {
+    final messenger = GlobalKey<ScaffoldMessengerState>();
+    await tester.pumpWidget(
+      MaterialApp(scaffoldMessengerKey: messenger, home: const Scaffold()),
+    );
+    var undone = false;
+    Future<SnackBarClosedReason> showRemoval() => messenger.currentState!
+        .showSnackBar(
+          downloadRemovalSnackBar(
+            7,
+            ExampleHostStrings.en,
+            () => undone = true,
+          ),
+        )
+        .closed;
+
+    final first = showRemoval();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(await first, SnackBarClosedReason.action);
+    expect(undone, isTrue);
+
+    undone = false;
+    final second = showRemoval();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(await second, SnackBarClosedReason.timeout);
+    expect(undone, isFalse);
+  });
+
   testWidgets('renders four tabs in a bottom bar on phones', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

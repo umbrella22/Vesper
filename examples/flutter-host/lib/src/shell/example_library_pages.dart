@@ -10,10 +10,14 @@ class ExampleLibraryHome extends StatelessWidget {
     super.key,
     required this.onOpenCollection,
     this.bottomPadding = 16,
+    this.collections = exampleLibraryCollections,
+    this.leading,
   });
 
   final ValueChanged<ExampleLibraryCollectionId> onOpenCollection;
   final double bottomPadding;
+  final List<ExampleLibraryCollection> collections;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +27,7 @@ class ExampleLibraryHome extends StatelessWidget {
       key: const ValueKey<String>('library-home'),
       padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPadding),
       children: <Widget>[
+        ?leading,
         Text(
           strings[ExampleHostText.librarySubtitle],
           style: theme.textTheme.bodyMedium?.copyWith(
@@ -35,7 +40,7 @@ class ExampleLibraryHome extends StatelessWidget {
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
-        for (final collection in exampleLibraryCollections)
+        for (final collection in collections)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: _ExampleCollectionCard(

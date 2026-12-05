@@ -8,22 +8,17 @@ publish = false
 
 [dependencies]
 anyhow.workspace = true
+libloading.workspace = true
+bytes = "1.12"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+serde.workspace = true
+tokio = { version = "1", features = ["rt", "time", "net"] }
+url.workspace = true
+tracing.workspace = true
 player-model = { path = "../../../model/player-model" }
-player-platform-desktop = { path = "../../common/player-platform-desktop" }
+player-dash-hls-bridge = { path = "../../../core/player-dash-hls-bridge" }
 player-runtime = { path = "../../../core/player-runtime" }
 player-render-wgpu = { path = "../../../render/player-render-wgpu" }
-winit.workspace = true
 
-[target.'cfg(target_os = "macos")'.dependencies]
-player-platform-macos = { path = "../player-platform-macos" }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-player-platform-linux = { path = "../player-platform-linux" }
-player-backend-ffmpeg = { path = "../../../backend/player-backend-ffmpeg" }
-tracing.workspace = true
-player-plugin-abi = { package = "vesper-player-plugin-abi", path = "../../../plugin/player-plugin-abi" }
-player-render-vulkan = { path = "../../../render/player-render-vulkan" }
-x11-dl = "2.21.0"
-
-[target.'cfg(target_os = "windows")'.dependencies]
-player-platform-windows = { path = "../player-platform-windows" }
+[dev-dependencies]
+tempfile.workspace = true

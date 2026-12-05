@@ -96,6 +96,12 @@ run_cargo() {
   rustup run "$RUST_TOOLCHAIN" cargo "$@"
 }
 
+allocate_snapshot() {
+  local temporary_root="${TMPDIR:-/tmp}"
+  ACTIVE_SNAPSHOT_ROOT="$(mktemp -d "${temporary_root%/}/tmp.XXXXXXXXXX")"
+  trap cleanup_snapshot EXIT
+}
+
 cleanup_snapshot() {
   local snapshot_root="${ACTIVE_SNAPSHOT_ROOT:-}"
   local temporary_root="${TMPDIR:-/tmp}"
@@ -206,8 +212,7 @@ package_snapshot() {
 
 verify_release() {
   local version="$1"
-  ACTIVE_SNAPSHOT_ROOT="$(mktemp -d)"
-  trap cleanup_snapshot EXIT
+  allocate_snapshot
   create_snapshot "$ACTIVE_SNAPSHOT_ROOT"
   verify_snapshot "$ACTIVE_SNAPSHOT_ROOT" "$version"
   cleanup_snapshot
@@ -419,8 +424,7 @@ publish_release() {
   local result
 
   require_publish_checkout "$version"
-  ACTIVE_SNAPSHOT_ROOT="$(mktemp -d)"
-  trap cleanup_snapshot EXIT
+  allocate_snapshot
   git -C "$REPO_ROOT" archive --format=tar HEAD | tar -xf - -C "$ACTIVE_SNAPSHOT_ROOT"
   verify_snapshot "$ACTIVE_SNAPSHOT_ROOT" "$version"
 

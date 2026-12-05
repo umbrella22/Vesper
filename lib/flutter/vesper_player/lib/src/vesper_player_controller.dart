@@ -224,6 +224,29 @@ class VesperPlayerController {
   Future<void> setPlaybackRate(double rate) =>
       _runVoidOperation(() => _platform.setPlaybackRate(playerId, rate));
 
+  /// Sets this player's gain from 0 (silent) to 1 (normal).
+  /// Muting and system output volume are independent of this setting.
+  Future<void> setVolume(double volume) async {
+    _ensureActive();
+    if (!volume.isFinite || volume < 0 || volume > 1) {
+      throw ArgumentError.value(
+          volume, 'volume', 'Expected a finite value in 0..1.');
+    }
+    if (!capabilities.supportsSessionVolume) {
+      throw VesperUnsupportedError('Session volume is unavailable.');
+    }
+    await _runVoidOperation(() => _platform.setVolume(playerId, volume));
+  }
+
+  /// Mutes or unmutes this player, preserving its current gain.
+  Future<void> setMuted(bool muted) async {
+    _ensureActive();
+    if (!capabilities.supportsSessionVolume) {
+      throw VesperUnsupportedError('Session mute is unavailable.');
+    }
+    await _runVoidOperation(() => _platform.setMuted(playerId, muted));
+  }
+
   Future<void> setVideoTrackSelection(VesperTrackSelection selection) =>
       _runVoidOperation(
         () => _platform.setVideoTrackSelection(playerId, selection),

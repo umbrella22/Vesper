@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-06
+
+<!-- release-notes:en -->
+
+- Add opt-in Flutter desktop playback with a shared libmpv runtime. macOS
+  uses a universal SwiftPM bridge and an AppKit video view. Linux and Windows
+  provide a source plugin with a native SDR texture. Hosts supply libmpv.
+- Expose per-player volume, mute and first-frame observations. Desktop playback
+  accepts progressive HTTP headers and local static SegmentBase DASH manifests.
+  macOS also supports external subtitles and persistent progressive downloads.
+- Move the Rust desktop example to WGPUI with system text rendering, playback
+  controls, track selection and resume.
+
+<!-- release-notes:zh-CN -->
+
+- Flutter 新增可选桌面播放预览，共用 libmpv 后端。macOS 提供双架构 SwiftPM 桥接包
+  和 AppKit 视频视图，Linux 与 Windows 提供原生 SDR 纹理插件源码。宿主提供 libmpv。
+- 共享控制器支持单播放器音量、静音和首帧观测。桌面后端支持为渐进式 HTTP 播放配置
+  请求头，也可播放本地静态 SegmentBase DASH 清单。macOS 还支持外挂字幕、渐进式下载恢复及离线播放。
+- Rust 桌面示例迁移到 WGPUI，使用系统文字渲染，提供播放控制、轨道选择和进度恢复。
+
 ## 0.13.0 - 2026-12-03
 
 <!-- release-notes:en -->

@@ -11,7 +11,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 pub mod diagnostics;
-pub mod download;
+pub use player_desktop_download as download;
 
 use player_audio_cpal::{
     AudioBufferWindowWaitResult, AudioOutputConfig, AudioOutputDescriptor, AudioPcmAppendStatus,

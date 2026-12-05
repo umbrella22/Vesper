@@ -1,0 +1,5 @@
+language = "C"
+include_guard = "VESPER_DESKTOP_H"
+usize_is_size_t = true
+documentation = true
+style = "both"

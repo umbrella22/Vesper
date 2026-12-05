@@ -16,7 +16,7 @@ Vesper 是一个 native-first 的多平台播放器 SDK，面向需要真实平�
 同时又不想在每个端重复实现产品能力的应用。Android 通过 Media3 ExoPlayer
 播放，iOS 通过 AVPlayer 播放。鸿蒙原生预览版使用 Media Kit AVPlayer，
 支持 HarmonyOS API 26+ 的 arm64 手机和平板。Flutter 移动端通过 federated
-plugin 接入 Android 和 iOS，Rust 桌面宿主使用桌面播放后端。
+plugin 接入 Android 和 iOS。Flutter 的 macOS、Linux 和 Windows 预览与 Rust 桌面播放器共用 libmpv 后端。
 
 共享 Rust 层负责对齐跨平台语义：runtime contract、timeline 与 live-DVR 状态、
 播放韧性策略、ABR policy、playlist 协调、preload 与 download 规划、DASH bridge，
@@ -41,10 +41,10 @@ plugin 接入 Android 和 iOS，Rust 桌面宿主使用桌面播放后端。
 | Android Kotlin / Compose | [lib/android/README.md](lib/android/README.md)                                                                   | [examples/android-compose-host/README.md](examples/android-compose-host/README.md) | 直接在 Android app 中接入 AAR modules。                      |
 | iOS Swift / SwiftUI      | [lib/ios/VesperPlayerKit/README.md](lib/ios/VesperPlayerKit/README.md)                                           | [examples/ios-swift-host/README.md](examples/ios-swift-host/README.md)             | 在 UIKit / SwiftUI app 中消费 Swift Package 或 XCFramework。 |
 | HarmonyOS ArkTS / ArkUI（预览） | [鸿蒙原生包](lib/harmony/README.md) | [ArkUI 宿主示例](examples/harmony-arkui-host/README.md) | 通过 HAR 接入核心播放器、XComponent 绑定或 Stage 控件。 |
-| Flutter                  | [lib/flutter/vesper_player/README.md](lib/flutter/vesper_player/README.md)                                       | [examples/flutter-host/README.md](examples/flutter-host/README.md)                 | 当前用一套 Dart API 覆盖 Android / iOS；Flutter 桌面端暂缓。 |
+| Flutter                  | [lib/flutter/vesper_player/README.md](lib/flutter/vesper_player/README.md)                                       | [examples/flutter-host/README.md](examples/flutter-host/README.md)                 | 同一套 Dart API 可用于 Android、iOS，以及按需接入的 macOS、Linux 和 Windows 预览。 |
 | Flutter 平台包作者       | [lib/flutter/vesper_player_platform_interface/README.md](lib/flutter/vesper_player_platform_interface/README.md) | [lib/flutter/vesper_player_ui/README.md](lib/flutter/vesper_player_ui/README.md)   | 需要扩展 federated plugin，或接入可选 Flutter UI package。   |
 | C / C++ via FFI          | [include/player_ffi.h](include/player_ffi.h)                                                                     | [examples/c-host/README.md](examples/c-host/README.md)                             | 需要从原生 host 或 plugin runtime 调用生成的 C ABI。         |
-| Desktop Rust             | [examples/basic-player](examples/basic-player)                                                                   | [Desktop FFmpeg](#desktop-ffmpeg)                                                  | 试用桌面 demo，或接入 Rust 播放管线。                        |
+| Desktop Rust             | [examples/basic-player](examples/basic-player)                                                                   | [Desktop playback](README.md#desktop-rust)                                         | 试用桌面 demo，或接入 Rust 播放管线。                        |
 
 ## 你会获得什么
 
@@ -93,8 +93,8 @@ plugin 接入 Android 和 iOS，Rust 桌面宿主使用桌面播放后端。
 | Plugin 启动诊断        | 内部 runtime diagnostics          | 内部 runtime diagnostics                      | 未纳入预览版 | macOS / Windows decoder diagnostics；macOS FrameProcessor chain；Linux 对已配置 plugin path 报告 unsupported diagnostics              | 在支持的平台通过 create-result diagnostics 暴露 |
 | Native 音频处理        | ⛔ Media3 直接路径                | ⛔ AVPlayer 直接路径                          | 未纳入预览版 | ⚠️ 实验 `AudioProcessor`，支持 preserve-pitch / follow-rate                                                                          | ⛔ 移动端未暴露                                 |
 
-Flutter 当前仅覆盖移动端；Flutter 桌面端目标暂不随包发布。产品 UI
-应以运行时能力标记为准，而不是假设上表能力在每个后端上都可用。
+表中的 Flutter 一列对应已发布的移动端包。桌面预览的接入要求及支持范围见
+[macOS 插件说明](lib/flutter/vesper_player_macos/README.md)和 [Linux / Windows 插件说明](lib/flutter/vesper_player_desktop/README.md)。
 
 ## 仓库结构
 
@@ -200,55 +200,12 @@ Flutter 主包指南见 [lib/flutter/vesper_player/README.md](lib/flutter/vesper
 ### Desktop Rust
 
 ```sh
-cargo run -p basic-player
+cargo run --release -p basic-player -- path/to/video.mp4
 ```
 
-桌面 demo 默认显示空舞台。拖入文件、点击 "Open Local File"，或在 playlist tab
-中粘贴远程 URL 后才会开始播放。桌面构建需要 demux / decode 支持时如何解析 FFmpeg，
-见 [Desktop FFmpeg](#desktop-ffmpeg)。
+桌面播放器使用 GPUI 社区分支 WGPUI 0.4.1 绘制窗口和 QuickTime 风格浮层，由 libmpv 播放。用 **File** 多选文件，或拖到画面上按顺序连播。拖到侧栏可以追加文件，点击 **Queue** 或按 `Q` 收放侧栏。用 **Paste link** 打开剪贴板中的 HTTP(S) 媒体地址。**Audio & subtitles** 可切换音轨、字幕，上下方向键调音量，`M` 静音。本地点播文件下次打开时可选择续播或从头播放。
 
-桌面 plugin 实验需要显式选择启用。`basic-player` 可以通过环境变量配置的动态库路径
-加载 native-frame decoder plugin、frame processor diagnostic plugin，以及
-packet-stream source normalizer plugin。这些路径用于 SDK 开发和诊断，不属于
-Android / iOS 公开 host kit API。
-
-推荐的 SourceNormalizer smoke command：
-
-```sh
-VESPER_SOURCE_NORMALIZER_PLUGIN_PATHS=target/debug/libvesper_source_normalizer_ffmpeg.dylib \
-VESPER_SOURCE_NORMALIZER_MODE=prefer-normalized \
-cargo run -p basic-player
-```
-
-推荐的 macOS native-frame closed-loop smoke command：
-
-```sh
-VESPER_SOURCE_NORMALIZER_PLUGIN_PATHS=target/debug/libvesper_source_normalizer_ffmpeg.dylib \
-VESPER_SOURCE_NORMALIZER_MODE=prefer-normalized \
-VESPER_DECODER_PLUGIN_PATHS=target/debug/libvesper_decoder_videotoolbox.dylib \
-VESPER_DECODER_PLUGIN_VIDEO_MODE=native-frame \
-VESPER_FRAME_PROCESSOR_PLUGIN_PATHS=target/debug/libvesper_frame_processor_diagnostic.dylib \
-VESPER_FRAME_PROCESSOR_MODE=prefer-processed \
-VESPER_FRAME_PROCESSOR_DEBUG=1 \
-cargo run -p basic-player
-```
-
-这条路径中 SourceNormalizer 在 packet stream 交给 VideoToolbox native-frame
-decoder 和 presenter 之前应显示为 `selected`；真正交接成功后才应在
-diagnostics 中标记为 `participated`。
-
-FrameProcessor 默认仍建议作为 diagnostics / debug 路径使用，除非你在桌面端显式选择
-更严格的处理模式：
-
-```sh
-VESPER_FRAME_PROCESSOR_PLUGIN_PATHS=target/debug/libvesper_frame_processor_diagnostic.dylib \
-VESPER_FRAME_PROCESSOR_MODE=diagnostics \
-cargo run -p basic-player
-```
-
-桌面 `wgpu` software-render shader path 当前按 SDR 场景校准，主要覆盖 Rec.709 limited
-range。HDR、Dolby Vision、wide-gamut，以及桌面 shader color-management 仍不是稳定
-对外能力面。
+[Desktop playback and libmpv setup](README.md#desktop-rust)
 
 ### C ABI
 
@@ -261,11 +218,11 @@ scripts/vesper ffi c-host-smoke
 
 ### 插件开发
 
-插件 CLI 和 Rust author SDK 使用统一的 `0.13.0` 版本。CLI 可直接从 crates.io
+插件 CLI 和 Rust author SDK 使用统一的 `0.14.0` 版本。CLI 可直接从 crates.io
 安装：
 
 ```sh
-cargo install vesper-player-cli --version 0.13.0 --locked
+cargo install vesper-player-cli --version 0.14.0 --locked
 vesper --version
 ```
 
@@ -273,7 +230,7 @@ Native 插件的 Cargo 依赖写法如下：
 
 ```toml
 [dependencies]
-player-plugin = { package = "vesper-player-plugin", version = "=0.13.0" }
+player-plugin = { package = "vesper-player-plugin", version = "=0.14.0" }
 ```
 
 其中 `vesper-player-plugin` 是 crates.io 上的分发包名，依赖 key
@@ -329,14 +286,18 @@ Flutter 是 federated plugin family：
 - `vesper_player_platform_interface`：共享 DTO 与平台契约。
 - `vesper_player_android`：基于 Android host kit 的 Android 实现。
 - `vesper_player_ios`：基于 `VesperPlayerKit` 的 iOS 实现。
+- `vesper_player_macos`：按需接入的 macOS 预览，支持 libmpv 播放、播放器音量与静音、内嵌轨道选择和渐进式离线下载。
+- `vesper_player_desktop`：Linux 与 Windows 源码预览，使用原生 SDR 纹理。
 - `vesper_player_external_playback`：可选 Android Cast / DLNA 统一控制器，支持本地
   HTTP relay 和系统 Cast route button。
 - `vesper_player_source_normalizer_ffmpeg`：可选 SourceNormalizer 原生依赖包。
 - `vesper_player_remux_ffmpeg`：可选下载后 MP4 remux 原生依赖包。
 - `vesper_player_ui`：可选 Flutter 控件与 player stage widgets。
 
-Flutter package family 已发布到 pub.dev。SourceNormalizer 与 remux 仍需宿主
-显式直接依赖，默认 `vesper_player` 不会把它们拉入应用。
+Flutter 主包默认注册 Android 和 iOS。桌面宿主显式依赖对应插件，并提供 libmpv。
+macOS 预览打包时包含双架构 SwiftPM 桥接库。Linux 和 Windows 可以从 SDK 源码构建桥接库，
+也可以由宿主提供匹配的二进制。Flutter Web 和 Flutter 鸿蒙尚无播放适配器。各项能力见
+[Flutter 平台对照表](lib/flutter/vesper_player/README.md#platform-support)。
 
 ## 从源码构建
 
@@ -516,13 +477,13 @@ Release AAR / XCFramework 是完全打包的二进制产物。消费这些下载
 
 ## 当前状态
 
-当前工作区版本为 `0.13.0`，鸿蒙 HAR 独立使用预览版本 `0.9.1-harmony.0`。Android、iOS、Flutter、plugin archive 与可选
-FFmpeg-backed 产物均具备面向现代 arm64 平台的受检发布路径；当前发布证据由
-`CURRENT-CHECKLIST.md` 维护。
+当前工作区版本为 `0.14.0`，鸿蒙 HAR 独立使用预览版本 `0.9.1-harmony.0`。Android、iOS、Flutter、plugin archive 与可选
+FFmpeg-backed 产物均具备面向现代 arm64 平台的发布路径。构建、包校验和独立宿主验证命令见
+[发布指南](scripts/README.md)。
 
 移动端生产播放仍使用 Media3 与 AVPlayer。桌面播放、SDK-managed native-frame、Native
 AudioProcessor、decoder plugin、VideoFilter 与 SourceNormalizer 仍属于实验或显式
-opt-in 能力。Flutter 桌面端不在当前发布集合内。
+opt-in 能力。Flutter macOS 有独立的预览打包和宿主验证流程，Linux 和 Windows 以源码预览方式交付。
 
 ## 许可
 

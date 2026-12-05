@@ -1,13 +1,21 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:vesper_player_ui/vesper_player_ui.dart' as ui;
 
 import '../player/example_player_models.dart';
 import '../player/player_host_page.dart';
+import '../player/desktop_player_page.dart';
 import '../shell/example_host_strings.dart';
 import '../theme/example_player_theme.dart';
 
 class VesperFlutterHostApp extends StatefulWidget {
-  const VesperFlutterHostApp({super.key, this.localeOverride});
+  const VesperFlutterHostApp({
+    super.key,
+    this.localeOverride,
+    this.desktopSource,
+  });
+
+  final String? desktopSource;
 
   /// Forces the host and Stage copy language (used by tests). When null the
   /// device locale is used.
@@ -64,14 +72,16 @@ class _VesperFlutterHostAppState extends State<VesperFlutterHostApp>
           child: child ?? const SizedBox.shrink(),
         ),
       ),
-      home: PlayerHostPage(
-        themeMode: _themeMode,
-        onThemeModeChange: (mode) {
-          setState(() {
-            _themeMode = mode;
-          });
-        },
-      ),
+      home: !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS
+          ? DesktopPlayerPage(initialSource: widget.desktopSource)
+          : PlayerHostPage(
+              themeMode: _themeMode,
+              onThemeModeChange: (mode) {
+                setState(() {
+                  _themeMode = mode;
+                });
+              },
+            ),
     );
   }
 }

@@ -387,6 +387,14 @@ abstract class VesperMethodChannelPlatformBase extends VesperPlayerPlatform {
   }
 
   @override
+  Future<void> setVolume(String playerId, double volume) =>
+      _invokeVoid('setVolume', {'playerId': playerId, 'volume': volume});
+
+  @override
+  Future<void> setMuted(String playerId, bool muted) =>
+      _invokeVoid('setMuted', {'playerId': playerId, 'muted': muted});
+
+  @override
   Future<void> setVideoTrackSelection(
     String playerId,
     VesperTrackSelection selection,

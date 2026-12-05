@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-06
+
+- Add `supportsSessionVolume`, snapshot gain and mute state, and platform
+  commands for controlling session audio.
+- Expose native stall-policy and system playback support in player capabilities.
+- Recognize `metalDrawablePresented` and `flutterTextureAcquired` in first-frame
+  observations and expose desktop video texture IDs to the shared view.
+
 ## 0.13.0 - 2026-12-03
 
 ## 0.12.1 - 2026-12-03

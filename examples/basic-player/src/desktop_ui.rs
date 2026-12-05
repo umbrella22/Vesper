@@ -1,12 +1,14 @@
-#![cfg_attr(target_os = "macos", allow(dead_code))]
-
 use std::time::Duration;
 
+use player_render_wgpu::{PLAYBACK_RATES, PlaybackUiAction};
+#[cfg(test)]
 use player_render_wgpu::{
-    PLAYBACK_RATES, PlaybackLayoutMetrics, PlaybackRect, PlaybackSeekPreview, PlaybackSeekRange,
-    PlaybackTimelineKind, PlaybackUiAction, PlaybackUiViewModel,
+    PlaybackLayoutMetrics, PlaybackRect, PlaybackSeekPreview, PlaybackSeekRange,
+    PlaybackTimelineKind, PlaybackUiViewModel,
 };
-use player_runtime::{PlayerSeekableRange, PlayerSnapshot, PlayerTimelineKind, PresentationState};
+#[cfg(test)]
+use player_runtime::PlayerSeekableRange;
+use player_runtime::{PlayerSnapshot, PlayerTimelineKind, PresentationState};
 
 pub const CONTROL_RATES: &[(f32, &str)] = PLAYBACK_RATES;
 
@@ -49,6 +51,8 @@ impl ControlAction {
         }
     }
 
+    #[cfg(test)]
+    #[allow(dead_code)]
     pub fn as_playback_action(self) -> Option<PlaybackUiAction> {
         match self {
             Self::SeekStart => Some(PlaybackUiAction::SeekStart),
@@ -74,6 +78,8 @@ impl ControlAction {
     }
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 pub type SeekPreview = PlaybackSeekPreview;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,10 +135,16 @@ pub struct DesktopOverlayViewModel {
     pub export_plugin_installed: bool,
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 pub type DesktopUiRect = PlaybackRect;
+#[cfg(test)]
+#[allow(dead_code)]
 pub type DesktopUiLayoutMetrics = PlaybackLayoutMetrics;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg(test)]
+#[allow(dead_code)]
 pub enum DesktopUiTimelineKind {
     Vod,
     Live,
@@ -140,6 +152,8 @@ pub enum DesktopUiTimelineKind {
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(test)]
+#[allow(dead_code)]
 impl DesktopUiTimelineKind {
     pub fn from_player(kind: PlayerTimelineKind) -> Self {
         match kind {
@@ -160,6 +174,8 @@ impl DesktopUiTimelineKind {
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[derive(Debug, Clone)]
+#[cfg(test)]
+#[allow(dead_code)]
 pub struct DesktopUiViewModel {
     /// Renderer-owned playback model; the surrounding fields keep the
     /// example's existing text and drawing adapters source-compatible.
@@ -179,6 +195,8 @@ pub struct DesktopUiViewModel {
     pub time_label: String,
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 impl DesktopUiViewModel {
     pub fn from_snapshot(
         snapshot: &PlayerSnapshot,
@@ -275,6 +293,8 @@ pub fn format_duration(duration: Duration) -> String {
     format!("{minutes:02}:{seconds:02}")
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 fn play_pause_label(state: PresentationState) -> &'static str {
     if matches!(state, PresentationState::Playing) {
         "||"
@@ -289,6 +309,8 @@ fn is_scrubbable(kind: PlayerTimelineKind, is_seekable: bool, has_seekable_range
         && matches!(kind, PlayerTimelineKind::Vod | PlayerTimelineKind::LiveDvr)
 }
 
+#[cfg(test)]
+#[allow(dead_code)]
 fn playback_timeline_kind(kind: PlayerTimelineKind) -> PlaybackTimelineKind {
     match kind {
         PlayerTimelineKind::Vod => PlaybackTimelineKind::Vod,

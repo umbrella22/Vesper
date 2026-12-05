@@ -554,6 +554,17 @@ void main() {
     }
   });
 
+  testWidgets('playback rate badge preserves quarter speeds', (tester) async {
+    await pumpStage(
+      tester,
+      controlLayout: VesperStageControlLayout.expanded,
+      snapshot: _playingSnapshot.copyWith(playbackRate: 1.25),
+    );
+    expect(find.text('1.25x'), findsOneWidget);
+    expect(speedBadge(0.75), '0.75x');
+    expect(speedBadge(1), '1.0x');
+  });
+
   testWidgets('empty landscape slot does not move built-in controls',
       (tester) async {
     await pumpStage(tester, controlLayout: VesperStageControlLayout.expanded);

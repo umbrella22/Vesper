@@ -16,8 +16,8 @@ Vesper is a native-first, multi-platform player SDK for applications that need
 real platform playback behavior without rebuilding every product feature from
 scratch on each target. Android playback runs through Media3 ExoPlayer, iOS
 playback runs through AVPlayer, and the HarmonyOS preview uses Media Kit
-AVPlayer. Flutter wraps the Android and iOS host kits. Rust desktop hosts use
-the desktop playback backend.
+AVPlayer. Flutter wraps the Android and iOS host kits. Its macOS, Linux and Windows previews
+share the Rust desktop player's libmpv backend.
 
 The shared Rust layer keeps cross-platform semantics aligned: runtime contracts,
 timeline and live-DVR state, playback resilience, ABR policy, playlist
@@ -35,7 +35,7 @@ a product boundary, not a compatibility backlog; older mobile OS versions,
 
 The mobile production path remains Media3 on Android and AVPlayer on iOS. Vesper
 does not aim to become a universal FFmpeg-first mobile engine or an ijkplayer
-compatibility layer. Desktop FFmpeg playback, native-frame routes, decoder
+compatibility layer. Desktop playback, SDK-managed native-frame routes, decoder
 plugins, VideoFilter, and SourceNormalizer are experimental or optional
 surfaces and do not define mobile release readiness.
 
@@ -51,10 +51,10 @@ lives in the [platform package guide](lib/README.md).
 | Android Kotlin / Compose | [lib/android/README.md](lib/android/README.md)                                                                   | [examples/android-compose-host/README.md](examples/android-compose-host/README.md) | You are integrating the AAR modules directly in an Android app.                       |
 | iOS Swift / SwiftUI      | [lib/ios/VesperPlayerKit/README.md](lib/ios/VesperPlayerKit/README.md)                                           | [examples/ios-swift-host/README.md](examples/ios-swift-host/README.md)             | You are consuming the Swift Package or XCFramework from a UIKit / SwiftUI app.        |
 | HarmonyOS ArkTS / ArkUI (preview) | [HarmonyOS host kit](lib/harmony/README.md) | [ArkUI host example](examples/harmony-arkui-host/README.md) | Integrate the native core, XComponent binding or Stage controls from local HARs. |
-| Flutter                  | [lib/flutter/vesper_player/README.md](lib/flutter/vesper_player/README.md)                                       | [examples/flutter-host/README.md](examples/flutter-host/README.md)                 | You want one Dart API over Android and iOS today; desktop Flutter targets are paused. |
+| Flutter                  | [lib/flutter/vesper_player/README.md](lib/flutter/vesper_player/README.md)                                       | [examples/flutter-host/README.md](examples/flutter-host/README.md)                 | One Dart API for Android, iOS and opt-in macOS, Linux and Windows previews. |
 | Flutter platform authors | [lib/flutter/vesper_player_platform_interface/README.md](lib/flutter/vesper_player_platform_interface/README.md) | [lib/flutter/vesper_player_ui/README.md](lib/flutter/vesper_player_ui/README.md)   | You are extending the federated plugin or adopting the optional Flutter UI package.   |
 | C / C++ via FFI          | [include/player_ffi.h](include/player_ffi.h)                                                                     | [examples/c-host/README.md](examples/c-host/README.md)                             | You need the generated C ABI from a native host or plugin runtime.                    |
-| Desktop Rust             | [examples/basic-player](examples/basic-player)                                                                   | [Desktop FFmpeg](#desktop-ffmpeg)                                                  | You are trying the desktop demo or working with the Rust playback pipeline.           |
+| Desktop Rust             | [examples/basic-player](examples/basic-player)                                                                   | [Desktop playback](#desktop-rust)                                                  | You are running the desktop player with libmpv.                                       |
 
 ## What You Get
 
@@ -118,10 +118,10 @@ check before exposing advanced controls.
 | Performance diagnostics    | Host playback diagnostics | Host playback diagnostics | AVPlayer metrics and diagnostic reports | Host benchmark summaries | Host playback diagnostics |
 | Native audio processing    | ⚠️ optional fixed-block DSP on Media3 | ⛔ unavailable on direct AVPlayer | Outside preview | ⚠️ experimental plugin DSP | See platform-specific capabilities |
 
-Flutter support is mobile-only for now. Desktop Flutter targets are intentionally
-not shipped while the Flutter desktop integration model settles. Product UI
-should rely on runtime capability flags rather than assuming every row above is
-available on every backend.
+The Flutter column covers the published mobile implementations. The
+[macOS package](lib/flutter/vesper_player_macos/README.md) and
+[Linux and Windows source plugin](lib/flutter/vesper_player_desktop/README.md)
+document the desktop capabilities and runtime requirements.
 
 ## DRM Boundary
 
@@ -255,25 +255,59 @@ cross-platform app wired to the native host kits.
 
 ### Desktop Rust
 
+The desktop player uses WGPUI 0.4.1, a community fork of GPUI, for its window,
+QuickTime-style floating controls, play queue and downloads. libmpv handles
+decoding, audio and playback timing. Build the example with Rust 1.100 or newer
+and install a shared libmpv with client API 2.5 or later in the 2.x series.
+
 ```sh
-cargo run -p basic-player
+cargo run --release -p basic-player -- path/to/video.mp4
 ```
 
-The desktop demo starts with an empty stage. Drag in a file, click "Open Local
-File", or paste a remote URL into the playlist tab. See [Desktop FFmpeg](#desktop-ffmpeg)
-for how FFmpeg is resolved when desktop builds need demuxing / decoding support.
+Omit the source to open an empty window. Choose one or more videos with
+**File** or drop them onto the picture to start the first one. Drop files
+onto the open sidebar to append them while the current video continues.
+Playback advances at the natural end of an item. **Stop** keeps the current
+item selected. Click **Queue** or press `Q` to show or hide the sidebar.
+Use **Paste link** or paste an HTTP(S) URL with `Cmd+V` on macOS or
+`Ctrl+V` on Windows and Linux. HLS and DASH sample sources live under **Examples**.
 
-Desktop plugin experiments are opt-in. `basic-player` can load native-frame
-decoder plugins, frame processor diagnostic plugins, and packet-stream source
-normalizer plugins through internal environment-configured paths. These routes
-are for SDK development and diagnostics; Android and iOS public host-kit APIs
-stay on native platform playback by default and select build-time embedded
-artifacts with `VesperPluginReference`.
+Open **Audio & subtitles** to select a track or turn subtitles off. Up and
+Down adjust the player's volume, and `M` toggles mute. Space pauses or resumes,
+Left and Right seek by five seconds, `[` and `]` change speed, and `F`
+toggles fullscreen. Drag the timeline to preview a position and release to seek.
+When you reopen a partially watched local video, choose **Continue from**
+or **Start over**. Completing the video clears its saved position.
+Existing launch commands can keep the optional `--mpv` flag.
 
-Desktop rendering caveat: the current `wgpu` software-render path uses the
-repository shader path for SDR video and is calibrated around Rec.709 limited
-range. HDR, Dolby Vision, wide-gamut, and desktop shader color-management work
-remain outside the stable desktop surface.
+- **Decoding.** libmpv selects a copy-back hardware decoder when available and
+  falls back to software per stream. Set `RUST_LOG=info` to see the decoder
+  selected after the first frame, such as `videotoolbox-copy` on macOS.
+- **HDR.** PQ and HLG video retain 10-bit RGB through upload. WGPU negotiates
+  an extended-linear FP16 surface or an explicitly supported BT.2100 PQ
+  surface. On SDR displays it tone-maps to SDR. The window rechecks display
+  capabilities and available headroom when moved and during playback. HDR10
+  static mastering metadata passthrough and Dolby Vision processing are outside
+  this route.
+- **Refresh rate.** New frames wake the window on the media clock. A 120 fps
+  source on a reported 120 Hz display targets 120 fps at normal speed. A slower
+  display presents the latest available frame. Lower-rate sources keep their
+  own cadence. `RUST_LOG=info VESPER_PLAYBACK_DEBUG=1` logs the reported refresh
+  rate, distinct video frame submissions per second, and replaced frames.
+- **Frame size.** The copy-back buffer fits within 1920 × 1080 in landscape or
+  1080 × 1920 in portrait. The WGPU window scales video and composes controls.
+
+The demo loads a separately installed libmpv at runtime. `VESPER_LIBMPV_PATH`
+can point to the full library path, including on Windows. Default lookup checks
+the Homebrew mpv installation on macOS, the system loader on Linux, and the
+executable directory on Windows. The download panel uses the FFmpeg build
+dependencies listed below to export completed downloads to MP4.
+
+The video worker uploads the latest frame into an embedded WGPU surface
+independently of UI layout. GPUI composites the video with the controls and
+applies the negotiated display transfer to the final drawable.
+See [desktop build and window tests](scripts/README.md#desktop-ui) and
+[framework source and local changes](third_party/wgpui/VESPER.md).
 
 ### C ABI
 
@@ -303,11 +337,11 @@ host capabilities.
 The package coordinates use the workspace release version.
 
 ```sh
-cargo install vesper-player-cli --version 0.13.0 --locked
+cargo install vesper-player-cli --version 0.14.0 --locked
 ```
 
 ```toml
-player-plugin = { package = "vesper-player-plugin", version = "=0.13.0" }
+player-plugin = { package = "vesper-player-plugin", version = "=0.14.0" }
 ```
 
 Native libraries built against earlier plugin interfaces require a rebuild and
@@ -418,6 +452,9 @@ Flutter is a federated plugin family:
 - `vesper_player_platform_interface`: shared DTOs and platform contracts.
 - `vesper_player_android`: Android implementation over the Android host kit.
 - `vesper_player_ios`: iOS implementation over `VesperPlayerKit`.
+- `vesper_player_macos`: opt-in preview using libmpv, an AppKit video surface,
+  session audio controls and persistent progressive downloads.
+- `vesper_player_desktop`: Linux and Windows source preview with a native SDR texture.
 - `vesper_player_external_playback`: optional Android Cast / DLNA controller
   with local HTTP relay support.
 - `vesper_player_source_normalizer_ffmpeg`: optional experimental native
@@ -426,8 +463,12 @@ Flutter is a federated plugin family:
   post-download MP4 remux.
 - `vesper_player_ui`: optional Flutter controls and player stage widgets.
 
-The Flutter package family is published to pub.dev. SourceNormalizer and remux
-remain direct, opt-in dependencies and are not pulled in by `vesper_player`.
+The main Flutter package registers Android and iOS. Desktop apps add an
+implementation directly and supply libmpv. The macOS package includes a
+universal SwiftPM bridge when staged. Linux and Windows build their bridge
+from the SDK checkout or supply a compatible binary. Flutter Web and Flutter
+HarmonyOS have no playback adapter. See the
+[Flutter support matrix](lib/flutter/vesper_player/README.md#platform-support).
 
 ## Building From Source
 
@@ -674,8 +715,8 @@ Default mobile playback uses the platform system player. SDK-managed packet
 normalization, decoding, and filter processing are experimental opt-ins.
 HDR and Dolby Vision sources use platform playback on Android and iOS.
 Desktop native-frame support varies by backend. The
-[current checklist](CURRENT-CHECKLIST.md) records host configurations and
-runtime evidence.
+[desktop verification guide](scripts/README.md#desktop-ui) describes the
+window tests and their runtime requirements.
 
 Release AARs / XCFrameworks are fully packaged binary artifacts. Host apps that
 consume these downloads do not run the repository's local JNI or FFmpeg
@@ -683,17 +724,17 @@ generation tasks during their own Gradle / Xcode build.
 
 ## Current Status
 
-The workspace and package metadata identify the `0.13.0` product version.
+The workspace and package metadata identify the `0.14.0` product version.
 The HarmonyOS HARs use the independent preview version `0.9.1-harmony.0`.
-This checkout contains the native plugin candidate. The [changelog](CHANGELOG.md)
-records released behavior. The
-[current checklist](CURRENT-CHECKLIST.md) tracks candidate verification, and the
-[plugin author contract](lib/doc/plugin-author-api.md) defines the native plugin ABI.
+The [changelog](CHANGELOG.md) records product changes. The
+[release guide](scripts/README.md) lists the packaging and consumer checks, and
+the [plugin author contract](lib/doc/plugin-author-api.md) defines the native plugin ABI.
 
 Mobile production playback remains Media3 and AVPlayer. Desktop playback,
 SDK-managed native-frame routes, Native `AudioProcessor`, decoder plugins,
 `VideoFilter`, and `SourceNormalizer` remain experimental or opt-in. Flutter
-desktop packages are not part of the current release set.
+macOS has a separate preview packaging and consumer verification path.
+Linux and Windows ship as a Flutter source preview.
 
 ## License
 

@@ -14900,6 +14900,71 @@ fn flutter_stage_pub_rewrites_release_metadata_and_excludes_local_artifacts() {
     assert!(!staged_first.join("ios/project.xcworkspace").exists());
 }
 
+#[cfg(unix)]
+#[test]
+fn flutter_stage_pub_keeps_macos_opt_in_and_rejects_a_host_only_bridge() {
+    let directory = flutter_fixture(true);
+    let root = flutter_fixture_root(&directory);
+    prepare_flutter_pub_fixture(&root);
+    let package = root.join("lib/flutter/vesper_player_macos");
+    fs::create_dir(&package).expect("create the macOS package");
+    fs::write(
+        package.join("pubspec.yaml"),
+        "name: vesper_player_macos\nversion: 0.4.0\n",
+    )
+    .expect("write the macOS manifest");
+    let texture = root.join("lib/flutter/vesper_player_desktop");
+    fs::create_dir(&texture).expect("create the source-only desktop package");
+    fs::write(
+        texture.join("pubspec.yaml"),
+        "name: vesper_player_desktop\nversion: 0.4.0\npublish_to: none\n",
+    )
+    .expect("write the texture manifest");
+    let overrides = Command::new(env!("CARGO_BIN_EXE_vesper"))
+        .args(["flutter", "local-overrides", "--root"])
+        .arg(&root)
+        .output()
+        .expect("write checkout overrides");
+    assert!(overrides.status.success(), "{:?}", overrides.stderr);
+    assert!(
+        fs::read_to_string(texture.join("pubspec_overrides.yaml"))
+            .expect("texture overrides")
+            .contains("path: ../vesper_player_platform_interface")
+    );
+    let stage = directory.path().join("pub-stage");
+    let run = |flags: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_vesper"))
+            .args(["flutter", "stage-pub", "--root"])
+            .arg(&root)
+            .arg(&stage)
+            .args(flags)
+            .output()
+            .expect("stage Flutter packages")
+    };
+    let mobile = run(&[]);
+    assert!(mobile.status.success(), "{:?}", mobile.stderr);
+    assert!(!stage.join("vesper_player_macos").exists());
+    assert!(!stage.join("vesper_player_desktop").exists());
+    let missing = run(&["--include-macos"]);
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("Missing macOS bridge"));
+    assert!(!missing.status.success());
+
+    write_test_zip(
+        &package.join("macos/vesper_player_macos/VesperDesktop.xcframework.zip"),
+        &[(
+            "VesperDesktop.xcframework/macos-arm64/VesperDesktop.framework/Versions/A/VesperDesktop",
+            b"host-only",
+        )],
+    );
+    let single_arch = run(&["--include-macos"]);
+    assert!(!single_arch.status.success());
+    assert!(
+        String::from_utf8_lossy(&single_arch.stderr).contains("Missing universal macOS bridge")
+    );
+    assert!(stage.join("vesper_player/pubspec.yaml").is_file());
+    assert!(!stage.join("vesper_player_macos").exists());
+}
+
 #[test]
 fn flutter_stage_pub_preflight_failure_preserves_existing_output() {
     let directory = flutter_fixture(true);
@@ -16181,7 +16246,7 @@ fn desktop_ensure_ffmpeg_rejects_unsupported_hosts() {
 
 #[cfg(target_os = "macos")]
 #[test]
-fn desktop_videotoolbox_verification_preserves_loader_and_basic_player_contracts() {
+fn desktop_videotoolbox_verification_exercises_the_decoder_plugin() {
     let directory = tempfile::tempdir().expect("temporary VideoToolbox fixture");
     let root = directory.path();
     fs::write(root.join("Cargo.toml"), "[workspace]\n").expect("write desktop manifest");
@@ -16232,174 +16297,6 @@ fn desktop_videotoolbox_verification_preserves_loader_and_basic_player_contracts
     assert!(loader_commands.contains("native_dynamic_loader_opens_videotoolbox_decoder"));
     assert!(loader_commands.contains("macos_videotoolbox_decoder_flush_seek_and_eof_headless"));
     assert!(loader_commands.contains("source_normalizer_packet_source_drop_after_backpressure"));
-
-    let basic_player = root.join("target/debug/basic-player");
-    fs::create_dir_all(basic_player.parent().expect("basic-player parent"))
-        .expect("create target directory");
-    write_executable_script(
-        &basic_player,
-        r#"#!/bin/sh
-test "$VESPER_PLUGIN_DEVELOPMENT_MODE" = "1" || exit 91
-printf '%s\n' \
-  'initialized desktop player' \
-  'selected sdkManagedNativeFrame route' \
-  'supports_external_video_surface=true' \
-  'basic-player smoke script observed playback' \
-  'basic-player smoke script showed overlay' \
-  'basic-player smoke script paused playback' \
-  'basic-player smoke script resumed playback' \
-  'basic-player smoke script seeked to midpoint' \
-  'basic-player smoke script changed rate' \
-  'player playback ended'
-"#,
-    );
-    let basic = Command::new(env!("CARGO_BIN_EXE_vesper"))
-        .env("PATH", path)
-        .env("CARGO", tools.join("cargo"))
-        .env_remove("CARGO_TARGET_DIR")
-        .env("FAKE_CARGO_LOG", &cargo_log)
-        .env("VESPER_DECODER_VIDEOTOOLBOX_PLUGIN_PATH", &decoder)
-        .env("VESPER_DECODER_VIDEOTOOLBOX_SOURCE", &source)
-        .env("VESPER_BASIC_PLAYER_SMOKE_TIMEOUT_SECONDS", "5")
-        .args([
-            "desktop",
-            "verify-decoder-videotoolbox",
-            "basic-player",
-            "--root",
-        ])
-        .arg(root)
-        .output()
-        .expect("run VideoToolbox basic-player verification");
-    assert_eq!(
-        basic.status.code(),
-        Some(0),
-        "stderr: {}",
-        String::from_utf8_lossy(&basic.stderr)
-    );
-    assert!(basic.stderr.is_empty());
-    let stdout = String::from_utf8(basic.stdout).expect("UTF-8 basic-player stdout");
-    let log_path = stdout
-        .lines()
-        .find_map(|line| line.strip_prefix("Running basic-player VideoToolbox smoke; log: "))
-        .expect("basic-player log path");
-    assert!(stdout.contains(&format!(
-        "basic-player VideoToolbox smoke passed; log: {log_path}\n"
-    )));
-    assert!(PathBuf::from(log_path).is_file());
-    fs::remove_file(log_path).expect("remove basic-player smoke log");
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn desktop_videotoolbox_ctrl_c_reaps_the_basic_player_process_group() {
-    use nix::errno::Errno;
-    use nix::sys::signal::{Signal, kill};
-    use nix::unistd::Pid;
-    use std::time::{Duration, Instant};
-
-    let directory = tempfile::tempdir().expect("temporary VideoToolbox cancellation fixture");
-    let root = directory.path();
-    fs::write(root.join("Cargo.toml"), "[workspace]\n").expect("write desktop manifest");
-    let decoder = root.join("decoder.dylib");
-    let source = root.join("source.mp4");
-    fs::write(&decoder, b"decoder").expect("write decoder override");
-    fs::write(&source, b"source").expect("write source override");
-
-    let tools = root.join("tools");
-    fs::create_dir_all(&tools).expect("create fake tools");
-    write_executable_script(&tools.join("cargo"), "#!/bin/sh\nexit 0\n");
-    write_executable_script(&tools.join("ffprobe"), "#!/bin/sh\nprintf '1\\n'\n");
-    let path = ffi_path_with_tools(&tools);
-    let basic_player = root.join("target/debug/basic-player");
-    fs::create_dir_all(basic_player.parent().expect("basic-player parent"))
-        .expect("create target directory");
-    write_executable_script(
-        &basic_player,
-        r#"#!/bin/sh
-printf '%s' "$$" > "$VT_BASIC_PID_FILE"
-sh -c 'trap "" INT TERM; printf "%s" "$$" > "$1"; while :; do sleep 1; done' sh "$VT_DESCENDANT_PID_FILE" &
-trap '' INT TERM
-while :; do sleep 1; done
-"#,
-    );
-    let basic_pid_path = root.join("basic.pid");
-    let descendant_pid_path = root.join("descendant.pid");
-    let mut process = Command::new(env!("CARGO_BIN_EXE_vesper"))
-        .env("PATH", path)
-        .env("CARGO", tools.join("cargo"))
-        .env_remove("CARGO_TARGET_DIR")
-        .env("VESPER_DECODER_VIDEOTOOLBOX_PLUGIN_PATH", &decoder)
-        .env("VESPER_DECODER_VIDEOTOOLBOX_SOURCE", &source)
-        .env("VESPER_BASIC_PLAYER_SMOKE_TIMEOUT_SECONDS", "30")
-        .env("VT_BASIC_PID_FILE", &basic_pid_path)
-        .env("VT_DESCENDANT_PID_FILE", &descendant_pid_path)
-        .args([
-            "desktop",
-            "verify-decoder-videotoolbox",
-            "basic-player",
-            "--root",
-        ])
-        .arg(root)
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .expect("start VideoToolbox cancellation verification");
-    let parent_pid = i32::try_from(process.id()).expect("vesper pid");
-    let ready_deadline = Instant::now() + Duration::from_secs(15);
-    while (!basic_pid_path.is_file() || !descendant_pid_path.is_file())
-        && Instant::now() < ready_deadline
-    {
-        if process.try_wait().expect("poll vesper process").is_some() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    if !basic_pid_path.is_file() || !descendant_pid_path.is_file() {
-        let _ = kill(Pid::from_raw(parent_pid), Signal::SIGINT);
-        let output = process
-            .wait_with_output()
-            .expect("wait after basic-player readiness failure");
-        panic!(
-            "basic-player process group was not ready; stdout: {}; stderr: {}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
-    let basic_pid: i32 = fs::read_to_string(&basic_pid_path)
-        .expect("read basic-player pid")
-        .parse()
-        .expect("parse basic-player pid");
-    let descendant_pid: i32 = fs::read_to_string(&descendant_pid_path)
-        .expect("read descendant pid")
-        .parse()
-        .expect("parse descendant pid");
-
-    kill(Pid::from_raw(parent_pid), Signal::SIGINT).expect("cancel VideoToolbox command");
-    let output = process
-        .wait_with_output()
-        .expect("wait for cancelled VideoToolbox command");
-    assert_eq!(output.status.code(), Some(6));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("basic-player smoke was cancelled"));
-
-    for pid in [basic_pid, descendant_pid] {
-        let reap_deadline = Instant::now() + Duration::from_secs(3);
-        loop {
-            match kill(Pid::from_raw(pid), None) {
-                Err(Errno::ESRCH) => break,
-                _ if Instant::now() < reap_deadline => {
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                result => panic!("basic-player process {pid} is still alive: {result:?}"),
-            }
-        }
-    }
-
-    if let Some(log_path) = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .find_map(|line| line.strip_prefix("Running basic-player VideoToolbox smoke; log: "))
-    {
-        fs::remove_file(log_path).expect("remove cancelled basic-player smoke log");
-    }
 }
 
 #[test]

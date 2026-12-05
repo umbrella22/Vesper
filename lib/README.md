@@ -16,6 +16,8 @@ Shared Rust runtime and models
 Flutter Dart API
   +-> MethodChannel / EventChannel -> Android host kit
   +-> MethodChannel / EventChannel -> iOS host kit
+  +-> macOS opt-in plugin -> Swift / VesperDesktop -> host-supplied libmpv
+  +-> Linux / Windows source plugin -> native Flutter texture / VesperDesktop -> host-supplied libmpv
 ```
 
 Media3 and AVPlayer remain the production mobile playback engines. The Rust
@@ -99,7 +101,8 @@ files and list their hashes in `SHA256SUMS.txt`. The
 ### Flutter
 
 Flutter is a federated package family. The main package registers Android and
-iOS only; no Flutter desktop implementation is published.
+iOS. Desktop hosts can opt into the macOS AppKit or Linux/Windows texture
+implementation from this checkout.
 
 | Package | Role |
 | --- | --- |
@@ -107,6 +110,8 @@ iOS only; no Flutter desktop implementation is published.
 | [`vesper_player_platform_interface`](flutter/vesper_player_platform_interface/README.md) | Shared public DTOs and federated platform contract |
 | [`vesper_player_android`](flutter/vesper_player_android/README.md) | Android MethodChannel / EventChannel adapter over the Android host kit |
 | [`vesper_player_ios`](flutter/vesper_player_ios/README.md) | iOS MethodChannel / EventChannel adapter over `VesperPlayerKit` |
+| [`vesper_player_macos`](flutter/vesper_player_macos/README.md) | Experimental macOS libmpv playback, AppKit video view and persistent offline downloads |
+| [`vesper_player_desktop`](flutter/vesper_player_desktop/README.md) | Source preview for Linux and Windows with a native SDR playback texture |
 | [`vesper_player_external_playback`](flutter/vesper_player_external_playback/README.md) | Optional Android Cast / DLNA and relay integration |
 | [`vesper_player_source_normalizer_ffmpeg`](flutter/vesper_player_source_normalizer_ffmpeg/README.md) | Experimental optional Android/iOS SourceNormalizer artifact package |
 | [`vesper_player_remux_ffmpeg`](flutter/vesper_player_remux_ffmpeg/README.md) | Optional Android/iOS post-download MP4 remux artifact package |
@@ -123,7 +128,9 @@ public models.
 | Android | API 26+, Kotlin 2.x | `arm64-v8a` |
 | iOS | iOS 17+, Xcode 16+ | arm64 device and Apple Silicon Simulator |
 | HarmonyOS (native preview) | API 26+ | arm64 phones and tablets |
-| Flutter | Dart 3.6+, Flutter 3.47.2+ | Android and iOS through the native host kits |
+| Flutter mobile | Dart 3.6+, Flutter 3.47.2+ | Android and iOS through the native host kits |
+| Flutter macOS preview | Flutter 3.47.2+, SwiftPM, macOS 12+ and compatible libmpv | Universal Vesper bridge (arm64 and x86_64). The app supplies libmpv for its target architectures. |
+| Flutter Linux / Windows source preview | Flutter 3.47.2+, the Rust desktop bridge and libmpv client API 2 | Native SDR texture. Linux loads the system libmpv. Windows loads the DLL next to the executable. |
 
 Older mobile OS versions, 32-bit Android, Intel Android ABIs, and Intel iOS
 Simulator are outside the current product boundary.
@@ -155,6 +162,11 @@ python3 scripts/harmony/verify-artifacts.py --directory target/harmony-kit/dist
 ./scripts/vesper flutter local-overrides
 ./scripts/vesper flutter stage-pub /tmp/vesper-flutter-pub
 ./scripts/vesper flutter pub-dry-run /tmp/vesper-flutter-pub
+
+# Opt-in macOS preview rehearsal
+./scripts/flutter/build-macos-bridge.sh
+./scripts/vesper flutter pub-dry-run /tmp/vesper-flutter-preview --include-macos
+./scripts/flutter/verify-macos-consumer.sh /tmp/vesper-flutter-preview
 ```
 
 Optional FFmpeg-backed artifacts retain FFmpeg's license, notices,

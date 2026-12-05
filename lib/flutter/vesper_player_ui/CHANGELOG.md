@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-06
+
+- Preserve quarter-step playback speeds such as 1.25× in the rate label.
+
 ## 0.13.0 - 2026-12-03
 
 ## 0.12.1 - 2026-12-03

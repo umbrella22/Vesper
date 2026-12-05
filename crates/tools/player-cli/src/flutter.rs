@@ -24,6 +24,8 @@ const OPTIONAL_PACKAGES: [&str; 2] = [
     "vesper_player_source_normalizer_ffmpeg",
     "vesper_player_remux_ffmpeg",
 ];
+const MACOS_PACKAGE: &str = "vesper_player_macos";
+const MACOS_BRIDGE_ZIP: &str = "macos/vesper_player_macos/VesperDesktop.xcframework.zip";
 const MAX_LOCAL_OVERRIDES_FILE_BYTES: u64 = 1024 * 1024;
 const MAX_FLUTTER_PUBSPEC_BYTES: u64 = 1024 * 1024;
 const MAX_FLUTTER_STAGE_ENTRIES: usize = 100_000;
@@ -285,7 +287,19 @@ pub fn write_local_overrides(
             root.display()
         ))
     })?;
-    let packages = selected_packages(include_optional);
+    let mut packages = selected_packages(
+        include_optional,
+        canonical_root
+            .join("lib/flutter/vesper_player_macos/pubspec.yaml")
+            .is_file(),
+    );
+    // The Linux/Windows source package participates in local resolution only.
+    if canonical_root
+        .join("lib/flutter/vesper_player_desktop/pubspec.yaml")
+        .is_file()
+    {
+        packages.push("vesper_player_desktop");
+    }
     let mut planned = Vec::with_capacity(packages.len() + 1);
 
     for package in &packages {
@@ -331,7 +345,7 @@ pub fn stage_pub_packages(
     root: &Path,
     output_directory: Option<&Path>,
     requested_version: Option<&str>,
-    include_optional: bool,
+    packages: &[&'static str],
     output: &mut dyn Write,
 ) -> Result<(), FlutterError> {
     let canonical_root = root.canonicalize().map_err(|error| {
@@ -340,7 +354,6 @@ pub fn stage_pub_packages(
             root.display()
         ))
     })?;
-    let packages = selected_packages(include_optional);
     let version = resolve_flutter_package_version(&canonical_root, requested_version)?;
     let license = canonical_root.join("LICENSE");
     let license_snapshot =
@@ -348,7 +361,7 @@ pub fn stage_pub_packages(
 
     let mut budget = FlutterStageBudget::default();
     let mut package_plans = Vec::with_capacity(packages.len());
-    for package in &packages {
+    for package in packages {
         let source = require_contained_directory(
             &canonical_root,
             &canonical_root.join("lib/flutter").join(package),
@@ -412,7 +425,7 @@ pub fn stage_pub_packages(
             MAX_FLUTTER_PUBSPEC_BYTES,
             "staged Flutter pubspec",
         )?;
-        fs::write(&pubspec, rewrite_pubspec(&source, &version, &packages)).map_err(|error| {
+        fs::write(&pubspec, rewrite_pubspec(&source, &version, packages)).map_err(|error| {
             FlutterError::storage(format!(
                 "failed to rewrite staged Flutter pubspec '{}': {error}",
                 pubspec.display()
@@ -427,15 +440,18 @@ pub fn stage_pub_packages(
             ))
         })?;
         rewrite_staged_native_dependency_versions(&destination, &version)?;
+        if plan.package == MACOS_PACKAGE {
+            verify_macos_bridge(&destination)?;
+        }
     }
 
     promote_flutter_stage(staging, &target)?;
     writeln!(output, "Staged Flutter pub packages into:").map_err(output_error)?;
     writeln!(output, "  {}", displayed_output.display()).map_err(output_error)?;
-    for package in &packages {
+    for package in packages {
         writeln!(output, "  {package}").map_err(output_error)?;
     }
-    if packages.len() == CORE_PACKAGES.len() {
+    if !packages.contains(&OPTIONAL_PACKAGES[0]) {
         writeln!(
             output,
             "Skipped optional Flutter plugin packages. Set VESPER_FLUTTER_INCLUDE_OPTIONAL_PLUGINS=1 to stage them."
@@ -449,23 +465,16 @@ pub fn dry_run_pub_packages(
     root: &Path,
     output_directory: Option<&Path>,
     requested_version: Option<&str>,
-    include_optional: bool,
+    packages: &[&'static str],
     output: &mut dyn Write,
 ) -> Result<(), FlutterError> {
-    stage_pub_packages(
-        root,
-        output_directory,
-        requested_version,
-        include_optional,
-        output,
-    )?;
+    stage_pub_packages(root, output_directory, requested_version, packages, output)?;
     let staged = resolved_stage_after_staging(root, output_directory)?;
-    let packages = selected_packages(include_optional);
-    let execution = prepare_pub_execution_stage(root, &staged, &packages)?;
+    let execution = prepare_pub_execution_stage(root, &staged, packages)?;
     let stage = &execution.path;
     let flutter = require_path_executable("flutter", "Flutter SDK executable")?;
-    for package in &packages {
-        write_staged_package_overrides(stage, package, &packages)?;
+    for package in packages {
+        write_staged_package_overrides(stage, package, packages)?;
         writeln!(output, "::group::flutter pub publish --dry-run {package}")
             .map_err(output_error)?;
         output.flush().map_err(output_error)?;
@@ -490,7 +499,7 @@ pub fn publish_pub_packages(
     root: &Path,
     output_directory: Option<&Path>,
     requested_version: Option<&str>,
-    include_optional: bool,
+    packages: &[&'static str],
     output: &mut dyn Write,
     diagnostics: &mut dyn Write,
 ) -> Result<(), FlutterError> {
@@ -501,20 +510,13 @@ pub fn publish_pub_packages(
         ))
     })?;
     let version = resolve_flutter_package_version(&canonical_root, requested_version)?;
-    stage_pub_packages(
-        root,
-        output_directory,
-        requested_version,
-        include_optional,
-        output,
-    )?;
+    stage_pub_packages(root, output_directory, requested_version, packages, output)?;
     let staged = resolved_stage_after_staging(root, output_directory)?;
-    let packages = selected_packages(include_optional);
-    let execution = prepare_pub_execution_stage(root, &staged, &packages)?;
+    let execution = prepare_pub_execution_stage(root, &staged, packages)?;
     let stage = &execution.path;
     let flutter = require_path_executable("flutter", "Flutter SDK executable")?;
     let mut recent_new_packages = VecDeque::new();
-    for package in &packages {
+    for package in packages {
         writeln!(output, "::group::flutter pub publish {package}").map_err(output_error)?;
         output.flush().map_err(output_error)?;
         if pub_dev_resource_exists(package, Some(&version))? {
@@ -1227,7 +1229,8 @@ fn flutter_stage_path_is_excluded(relative: &Path, profile: StageCopyProfile) ->
                     "pubspec_overrides.yaml",
                     "local.properties",
                 ],
-            ) || has_adjacent_components(relative, "Flutter", "ephemeral")
+            ) || relative == Path::new("macos/vesper_player_macos/VesperDesktop.xcframework")
+                || has_adjacent_components(relative, "Flutter", "ephemeral")
                 || matches!(
                     relative.extension().and_then(OsStr::to_str),
                     Some("iml" | "xcworkspace" | "xcuserdata" | "xcuserstate")
@@ -2126,12 +2129,44 @@ fn promote_flutter_stage_with_hook(
     })
 }
 
-fn selected_packages(include_optional: bool) -> Vec<&'static str> {
+pub fn selected_packages(include_optional: bool, include_macos: bool) -> Vec<&'static str> {
     let mut packages = CORE_PACKAGES.to_vec();
+    if include_macos {
+        packages.push(MACOS_PACKAGE);
+    }
     if include_optional {
         packages.extend(OPTIONAL_PACKAGES);
     }
     packages
+}
+
+/// The universal build and host-only build have different XCFramework slice identifiers.
+fn verify_macos_bridge(package: &Path) -> Result<(), FlutterError> {
+    let path = package.join(MACOS_BRIDGE_ZIP);
+    let file = File::open(&path).map_err(|err| {
+        FlutterError::conformance(format!(
+            "Missing macOS bridge at {}. Run scripts/flutter/build-macos-bridge.sh: {err}",
+            path.display()
+        ))
+    })?;
+    let mut archive = zip::ZipArchive::new(file)
+        .map_err(|err| FlutterError::conformance(format!("Invalid macOS bridge archive: {err}")))?;
+    let prefix = "VesperDesktop.xcframework/macos-arm64_x86_64/VesperDesktop.framework/Versions/A";
+    for entry in [
+        "VesperDesktop",
+        "Headers/VesperDesktop.h",
+        "Modules/module.modulemap",
+    ] {
+        if !archive
+            .by_name(&format!("{prefix}/{entry}"))
+            .is_ok_and(|f| f.is_file() && f.size() > 0)
+        {
+            return Err(FlutterError::conformance(format!(
+                "Missing universal macOS bridge entry {entry}. Run scripts/flutter/build-macos-bridge.sh without --host-only."
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn format_package_overrides(package: &str, packages: &[&str]) -> Vec<u8> {

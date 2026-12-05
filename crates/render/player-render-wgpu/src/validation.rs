@@ -44,9 +44,19 @@ pub(crate) fn validate_rgba_texture(
     height: u32,
     limits: TextureInputLimits,
 ) -> Result<RgbaTextureLayout> {
+    packed_texture_layout(label, width, height, 4, limits)
+}
+
+pub(crate) fn packed_texture_layout(
+    label: &str,
+    width: u32,
+    height: u32,
+    pixel_bytes: u32,
+    limits: TextureInputLimits,
+) -> Result<RgbaTextureLayout> {
     validate_dimensions(label, width, height, limits)?;
     let bytes_per_row = width
-        .checked_mul(4)
+        .checked_mul(pixel_bytes)
         .ok_or_else(|| anyhow!("{label} row byte count overflowed"))?;
     let expected_len = checked_plane_len(label, bytes_per_row, height)?;
     validate_byte_budget(label, expected_len, limits)?;

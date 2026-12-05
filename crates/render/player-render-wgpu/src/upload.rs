@@ -19,8 +19,8 @@ pub(crate) fn create_rgba_texture_and_bind_group(
     layout: &wgpu::BindGroupLayout,
     sampler: &wgpu::Sampler,
     size: wgpu::Extent3d,
+    format: wgpu::TextureFormat,
     texture_label: &str,
-    bind_group_label: &str,
 ) -> (wgpu::Texture, wgpu::BindGroup) {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some(texture_label),
@@ -28,13 +28,13 @@ pub(crate) fn create_rgba_texture_and_bind_group(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        format,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(bind_group_label),
+        label: Some(texture_label),
         layout,
         entries: &[
             wgpu::BindGroupEntry {

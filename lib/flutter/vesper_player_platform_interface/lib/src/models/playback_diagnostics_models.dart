@@ -4,7 +4,9 @@ part of '../models.dart';
 enum VesperFirstFrameObservationKind {
   media3RenderedFirstFrame,
   avPlayerLayerReadyForDisplay,
+  metalDrawablePresented,
   unknown,
+  flutterTextureAcquired,
 }
 
 /// The first native video observation in one source loading attempt.

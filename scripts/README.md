@@ -212,12 +212,34 @@ longer launches a shell provisioning wrapper during dependency discovery. When
 using `VESPER_DESKTOP_FFMPEG_DIR`, add that directory's `lib/pkgconfig` child to
 `PKG_CONFIG_PATH` for subsequent Cargo commands.
 
-Linux desktop builds use winit's `wayland-csd-adwaita-crossfont` backend for
-window titles and require Fontconfig and FreeType development packages
-(`libfontconfig-dev` and `libfreetype-dev` on Debian/Ubuntu). The shared Linux
-CI setup installs these alongside the existing X11, Wayland, audio, and FFmpeg
-dependencies. The `basic-player` overlay parses fonts with skrifa and uses the
-standalone `ab_glyph_rasterizer` for coverage rasterization.
+### Desktop UI
+
+`cargo run --release -p basic-player -- path/to/video.mp4` starts the GPUI
+player. The workspace-pinned compiler builds the example, which requires Rust
+1.100 or newer. The SDK crates retain their workspace MSRV. Linux desktop
+builds need the Pango 1.50+, Cairo 1.18+, HarfBuzz, Fontconfig and FreeType
+development packages alongside X11, Wayland and FFmpeg. The Linux CI package
+list is in [.github/actions/install-linux-desktop-deps](../.github/actions/install-linux-desktop-deps/action.yml).
+
+The opt-in integration test opens ordinary windows on a graphical desktop.
+It exercises ordered file drops, append during playback, natural queue
+advance, stop, session volume and local resume. It also downloads local HLS,
+checks the exported MP4 with `ffprobe`, and closes and reopens the player.
+Resume bookmarks for the test live in its temporary directory. Supply a local
+seekable H.264 MP4 of at least ten seconds, with an optional AAC audio track.
+The test uses `ffmpeg` to generate its HLS fixture and requires shared libmpv.
+
+```sh
+VESPER_WINDOW_TEST_MEDIA="/absolute/path/to/test.mp4" \
+  cargo test --locked -p basic-player --features window-tests --test desktop-window
+```
+
+Set `VESPER_WINDOW_TEST_HDR` to a PQ or HLG fixture for final-drawable readback.
+On macOS, `VESPER_WINDOW_TEST_DISPLAY` selects the zero-based screen index.
+`VESPER_WINDOW_TEST_REQUIRE_EDR=1` checks for above-white video in the float
+drawable. `VESPER_WINDOW_TEST_REQUIRE_SDR=1` checks for tone-mapped video in
+an 8-bit drawable. `VESPER_WINDOW_TEST_CAPTURE_DIR` saves the GPUI controls
+and the original overlay rendered from the same paused state.
 
 ## Gradle Resolution
 
@@ -304,6 +326,36 @@ The tag workflow publishes the default six-package Flutter family followed by
 after their matching native artifacts, FFmpeg compliance archive, exact
 corresponding source archive, seven Maven coordinates, and capability-level
 SwiftPM products are available.
+
+The macOS preview has a separate opt-in path. On a Mac, build the bridge with
+`./scripts/flutter/build-macos-bridge.sh`, then pass `--include-macos` to
+`flutter stage-pub`, `flutter pub-dry-run` or `flutter pub-publish`.
+The pub package contains the universal Vesper XCFramework ZIP. The consuming
+app supplies libmpv. Run `./scripts/flutter/verify-macos-consumer.sh STAGE`
+against a staged family to exercise playback and offline downloads in a new
+macOS application. The same script accepts `--hosted VERSION` after publication.
+
+For the first macOS publication, use a **new** release version shared by the
+controller, platform interface and adapter. Publish the matching mobile family
+first. Each product tag builds and tests the universal ZIP and uploads the
+`flutter-macos-preview-bridge` workflow artifact. Place the downloaded ZIP in
+`lib/flutter/vesper_player_macos/macos/vesper_player_macos/` in the matching
+release checkout. From that checkout, the package owner runs the same
+`flutter pub-publish` command with `--include-macos` and the tagged publication
+version. Configure the new package for trusted publishing, then set the GitHub
+repository variable `VESPER_FLUTTER_PUBLISH_MACOS=true` for subsequent tags.
+The desktop job builds and tests on macOS, passes that exact ZIP to the Ubuntu
+publisher, and tests the hosted package on macOS. The mobile publication job
+runs independently.
+
+Linux and Windows consume `vesper_player_desktop` from the SDK checkout.
+`flutter local-overrides` resolves its platform interface locally. Pub staging
+excludes this source package. Its [integration guide](../lib/flutter/vesper_player_desktop/README.md)
+describes how CMake builds or links the Rust bridge and where to install libmpv.
+On Windows, `python scripts/flutter/verify-texture-consumer.py` builds a fresh
+MSVC Release host and verifies the bundled DLL. On Linux with libmpv installed,
+`xvfb-run -a python3 scripts/flutter/verify-texture-consumer.py --play`
+also verifies the first decoded texture, playhead and per-player audio state.
 
 Release workflows do not hardcode product versions. They derive the numeric
 product version and full publication version from the pushed tag, apply them to

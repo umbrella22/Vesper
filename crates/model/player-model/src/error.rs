@@ -96,7 +96,8 @@ impl Display for FixedTrackSelectionErrorDetails {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum PlayerErrorCode {
     InvalidArgument,
     InvalidState,
@@ -112,7 +113,8 @@ pub enum PlayerErrorCode {
     Timeout,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum PlayerErrorCategory {
     Input,
     Source,

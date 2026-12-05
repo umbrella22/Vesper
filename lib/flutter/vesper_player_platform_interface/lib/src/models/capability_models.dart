@@ -22,8 +22,11 @@ final class VesperPlayerCapabilities {
     this.supportsAbrMaxBitRate = false,
     this.supportsAbrMaxResolution = false,
     this.supportsResiliencePolicy = false,
+    this.supportsPlaybackStallPolicy = false,
+    this.supportsSystemPlayback = false,
     this.supportsHolePunch = false,
     this.supportsPlaybackRate = false,
+    this.supportsSessionVolume = false,
     this.supportsLiveEdgeSeeking = false,
     this.isExperimental = false,
     this.supportedPlaybackRates = const <double>[],
@@ -50,8 +53,11 @@ final class VesperPlayerCapabilities {
         supportsAbrMaxBitRate = false,
         supportsAbrMaxResolution = false,
         supportsResiliencePolicy = false,
+        supportsPlaybackStallPolicy = false,
+        supportsSystemPlayback = false,
         supportsHolePunch = false,
         supportsPlaybackRate = false,
+        supportsSessionVolume = false,
         supportsLiveEdgeSeeking = false,
         isExperimental = false,
         supportedPlaybackRates = const <double>[];
@@ -121,8 +127,12 @@ final class VesperPlayerCapabilities {
       supportsAbrMaxBitRate: supportsAbrMaxBitRate,
       supportsAbrMaxResolution: supportsAbrMaxResolution,
       supportsResiliencePolicy: _decodeBool(map, 'supportsResiliencePolicy'),
+      supportsPlaybackStallPolicy:
+          _decodeBool(map, 'supportsPlaybackStallPolicy'),
+      supportsSystemPlayback: _decodeBool(map, 'supportsSystemPlayback'),
       supportsHolePunch: _decodeBool(map, 'supportsHolePunch'),
       supportsPlaybackRate: _decodeBool(map, 'supportsPlaybackRate'),
+      supportsSessionVolume: _decodeBool(map, 'supportsSessionVolume'),
       supportsLiveEdgeSeeking: _decodeBool(map, 'supportsLiveEdgeSeeking'),
       isExperimental: _decodeBool(map, 'isExperimental'),
       supportedPlaybackRates: rawRates is Iterable
@@ -154,8 +164,15 @@ final class VesperPlayerCapabilities {
   final bool supportsAbrMaxBitRate;
   final bool supportsAbrMaxResolution;
   final bool supportsResiliencePolicy;
+
+  /// Whether the host accepts a native playback stall observation policy.
+  final bool supportsPlaybackStallPolicy;
+
+  /// Whether the host can publish a system media session for this player.
+  final bool supportsSystemPlayback;
   final bool supportsHolePunch;
   final bool supportsPlaybackRate;
+  final bool supportsSessionVolume;
   final bool supportsLiveEdgeSeeking;
   final bool isExperimental;
   final List<double> supportedPlaybackRates;
@@ -198,8 +215,11 @@ final class VesperPlayerCapabilities {
       'supportsAbrMaxBitRate': supportsAbrMaxBitRate,
       'supportsAbrMaxResolution': supportsAbrMaxResolution,
       'supportsResiliencePolicy': supportsResiliencePolicy,
+      'supportsPlaybackStallPolicy': supportsPlaybackStallPolicy,
+      'supportsSystemPlayback': supportsSystemPlayback,
       'supportsHolePunch': supportsHolePunch,
       'supportsPlaybackRate': supportsPlaybackRate,
+      'supportsSessionVolume': supportsSessionVolume,
       'supportsLiveEdgeSeeking': supportsLiveEdgeSeeking,
       'isExperimental': isExperimental,
       'supportedPlaybackRates': supportedPlaybackRates,

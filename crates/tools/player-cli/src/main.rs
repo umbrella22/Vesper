@@ -896,6 +896,9 @@ struct FlutterPubArgs {
         value_name = "BOOL"
     )]
     include_optional_plugins: Option<bool>,
+    /// Includes the opt-in macOS package with its staged universal SwiftPM bridge.
+    #[arg(long)]
+    include_macos: bool,
 }
 
 #[derive(Debug, Args)]
@@ -1975,7 +1978,7 @@ fn run_flutter(arguments: FlutterArgs) -> CliResult<()> {
                 &root,
                 arguments.output_directory.as_deref(),
                 arguments.version.as_deref(),
-                include_optional,
+                &flutter::selected_packages(include_optional, arguments.include_macos),
                 &mut output,
             )
             .map_err(map_flutter_error)
@@ -1989,7 +1992,7 @@ fn run_flutter(arguments: FlutterArgs) -> CliResult<()> {
                 &root,
                 arguments.output_directory.as_deref(),
                 arguments.version.as_deref(),
-                include_optional,
+                &flutter::selected_packages(include_optional, arguments.include_macos),
                 &mut output,
             )
             .map_err(map_flutter_error)
@@ -2005,7 +2008,7 @@ fn run_flutter(arguments: FlutterArgs) -> CliResult<()> {
                 &root,
                 arguments.output_directory.as_deref(),
                 arguments.version.as_deref(),
-                include_optional,
+                &flutter::selected_packages(include_optional, arguments.include_macos),
                 &mut output,
                 &mut diagnostics,
             )

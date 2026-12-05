@@ -73,6 +73,20 @@ pub trait PlayerRuntimeAdapter: Send {
     }
     /// Returns the current playback rate.
     fn playback_rate(&self) -> f32;
+    /// Sets this session's output gain (0 to 100 percent).
+    fn set_volume(&mut self, _percent: u8) -> PlayerResult<()> {
+        Err(PlayerError::new(
+            PlayerErrorCode::Unsupported,
+            "session volume is unavailable",
+        ))
+    }
+    /// Mutes this session while retaining its volume setting.
+    fn set_muted(&mut self, _muted: bool) -> PlayerResult<()> {
+        Err(PlayerError::new(
+            PlayerErrorCode::Unsupported,
+            "session mute is unavailable",
+        ))
+    }
     /// Returns current playback progress.
     fn progress(&self) -> PlaybackProgress;
     /// Drains pending adapter events.

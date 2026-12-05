@@ -2225,6 +2225,8 @@ public final class VesperPlayerIosPlugin: NSObject, FlutterPlugin, FlutterStream
             "supportsAbrMaxBitRate": true,
             "supportsAbrMaxResolution": true,
             "supportsResiliencePolicy": true,
+            "supportsPlaybackStallPolicy": true,
+            "supportsSystemPlayback": true,
             "supportsHolePunch": false,
             "supportsPlaybackRate": true,
             "supportsLiveEdgeSeeking": true,
