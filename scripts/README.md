@@ -206,11 +206,21 @@ fragments were recorded, then run `ios sync-bridge-shim` and
 `ios verify-bridge-shim`. Ordinary sync refuses to remove public bridge
 functions unless `--allow-public-api-removal` is passed explicitly.
 
-`desktop ensure-ffmpeg` is an explicit macOS provisioning step. It installs the
-repository-local FFmpeg fallback before Cargo builds that need FFmpeg; Cargo no
-longer launches a shell provisioning wrapper during dependency discovery. When
-using `VESPER_DESKTOP_FFMPEG_DIR`, add that directory's `lib/pkgconfig` child to
-`PKG_CONFIG_PATH` for subsequent Cargo commands.
+### Desktop FFmpeg
+
+Rust targets that link FFmpeg use the repository-local installation under
+`third_party/ffmpeg/desktop` when present, or discover a system build through
+`pkg-config` or Homebrew. `./scripts/vesper desktop ensure-ffmpeg` provisions
+the local installation on macOS. When overriding its location, also add its
+`lib/pkgconfig` directory to `PKG_CONFIG_PATH` for subsequent Cargo builds.
+
+| Setting | Effect |
+| --- | --- |
+| `VESPER_DESKTOP_FFMPEG_DIR` | Select a different installation directory. |
+| `VESPER_FFMPEG_SERIES` or `VESPER_DESKTOP_FFMPEG_SERIES` | Select a release series. The desktop-specific setting takes precedence. |
+| `VESPER_FFMPEG_VERSION` or `VESPER_DESKTOP_FFMPEG_VERSION` | Pin an exact version. The desktop-specific setting takes precedence. |
+| `VESPER_DESKTOP_FFMPEG_SOURCE_ARCHIVE` or `VESPER_DESKTOP_FFMPEG_SOURCE_URL` | Supply a local archive or an upstream source URL. |
+| `VESPER_THIRD_PARTY_SOURCE_CACHE_DIR` | Override the shared source cache, normally `third_party/_cache`. |
 
 ### Desktop UI
 

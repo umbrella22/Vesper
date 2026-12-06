@@ -176,7 +176,7 @@ script builds only Vesper code.
 
 ## Consume the preview from another app
 
-Run `flutter pub get` with the [desktop dependencies](../vesper_player/README.md#desktop-playback).
+Run `flutter pub get` with the [desktop dependencies](https://github.com/umbrella22/Vesper/blob/main/lib/flutter/vesper_player/README.md#desktop-playback).
 SwiftPM embeds the Apple Silicon bridge included in the hosted macOS package.
 For Flutter projects that still request both Mac architectures, add
 `EXCLUDED_ARCHS[sdk=macosx*] = x86_64` to `macos/Runner/Configs/AppInfo.xcconfig`.

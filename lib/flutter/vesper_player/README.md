@@ -1,14 +1,11 @@
 # vesper_player
 
-A cross-platform Flutter video player built around native-first backends:
+One Dart controller and video view for Android, iOS, macOS, Linux and Windows.
+Android uses Media3 ExoPlayer and iOS uses AVPlayer. All three desktop platforms
+use libmpv through opt-in packages. Offline downloads are available on Android, iOS and
+for progressive video on macOS.
 
-- Android uses ExoPlayer through the Vesper Android host kit
-- iOS uses AVPlayer through the Vesper iOS host kit
-- macOS apps can add `vesper_player_macos` from pub.dev
-- Linux and Windows apps can add `vesper_player_desktop` from pub.dev
-
-The packages share a controller, view and download API. Check the active
-backend's capabilities before enabling optional controls.
+[Mobile installation](#installation) · [Desktop installation](#desktop-playback) · [Play a video](#minimal-playback)
 
 ## Platform Support
 
@@ -17,7 +14,7 @@ backend's capabilities before enabling optional controls.
 | Local files and progressive HTTP(S) | Yes | Yes | Yes, clear video | Yes, clear SDR video |
 | Custom HTTP playback headers | Yes | Yes | Progressive HTTP(S), scoped to the resource origin | Progressive HTTP(S), scoped to the resource origin |
 | Play, pause, seek and change speed | Yes | Yes | Yes | Yes |
-| Track selection | Yes | Yes | Audio, embedded subtitles and declared external subtitles | Video, audio and embedded subtitles |
+| Track selection | Yes | Yes | Video, audio, embedded subtitles and declared external subtitles | Video, audio and embedded subtitles |
 | External subtitle files | Yes | Yes | SRT, WebVTT and SSA/ASS, with per-track HTTP headers | Outside preview |
 | Volume controls | Device volume in the example | Device volume in the example | Per-player gain and mute | Per-player gain and mute |
 | Download management | Yes | Yes | Progressive HTTP pause, restore, resume and offline playback | Outside preview |
@@ -66,12 +63,18 @@ try {
 
 ## Installation
 
-Use the hosted package for normal application integration. The Android and iOS
-federated implementations resolve automatically:
+For Android and iOS, add the main package to `pubspec.yaml` and run
+`flutter pub get`. Both native implementations register automatically.
 
 ```yaml
 dependencies:
   vesper_player: 0.15.0
+```
+
+Add these optional packages under `dependencies` when the app uses the
+corresponding feature.
+
+```yaml
   # Optional unified Android Cast / DLNA external playback.
   vesper_player_external_playback: 0.15.0
   # Optional stage controls and AirPlay route button.
@@ -95,11 +98,11 @@ dependencies:
 ```
 
 Run `flutter pub get` and commit `pubspec.lock` with the app. Use the same SDK
-version for all three packages. Each desktop host supplies libmpv. SwiftPM
+version for all three packages. Each desktop host supplies a matching libmpv
+with client API 2.5 or later in the 2.x series. SwiftPM
 embeds the Apple Silicon bridge on macOS. CMake selects the bundled x64 or
-arm64 bridge on Linux and Windows. GitHub Releases also provides a ZIP for
-each target. See the [macOS runtime setup](../vesper_player_macos/README.md#consume-the-preview-from-another-app)
-and [Linux and Windows runtime setup](../vesper_player_desktop/README.md#native-build-and-runtime).
+arm64 bridge on Linux and Windows. GitHub Releases also provides per-target
+ZIPs. [macOS runtime setup](https://pub.dev/packages/vesper_player_macos#consume-the-preview-from-another-app) · [Linux and Windows runtime setup](https://pub.dev/packages/vesper_player_desktop#native-build-and-runtime)
 
 ### SDK source development
 
@@ -164,32 +167,32 @@ serialized first-party plugin references must use the new identifiers.
 
 ### Minimal playback
 
+Open a clear progressive MP4 on any supported platform. Call `openVideo()`
+once from the screen's setup and keep the returned controller for the view.
+
 ```dart
 import 'package:vesper_player/vesper_player.dart';
 
-// In an async setup method, create a controller.
-final controller = await VesperPlayerController.create(
-  initialSource: VesperPlayerSource.hls(
-    uri: 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8',
-    label: 'Sample video',
-  ),
-);
-
-// 2. Initialize the source before issuing playback commands.
-await controller.initialize();
-
-// 3. Keep the view for your build method and start playback after initialize.
-final view = VesperPlayerView(controller: controller);
-await controller.play();
-return view;
+Future<VesperPlayerController> openVideo() async {
+  final controller = await VesperPlayerController.create(
+    initialSource: VesperPlayerSource.remote(
+      uri: 'https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4',
+    ),
+  );
+  try {
+    await controller.initialize();
+    await controller.play();
+    return controller;
+  } catch (_) {
+    await controller.dispose();
+    rethrow;
+  }
+}
 ```
 
-`VesperPlayerController.create` registers a player session but does not
-initialize its source. `VesperPlayerView` also does not manage the controller
-lifecycle, so call `initialize()` explicitly before `play()` in imperative
-Flutter hosts and call `await controller.dispose()` from the host teardown path.
-Android's Compose `VesperPlayerSurface` is a separate managed lifecycle path and
-initializes its controller by default.
+Display `VesperPlayerView(controller: controller)` in the widget tree. The
+host manages the session lifetime and calls `await controller.dispose()` when
+the player screen closes.
 
 ### Listen to playback state
 
@@ -932,6 +935,9 @@ if (caps.isExperimental) {
 | `vesper_player_platform_interface` | Shared platform contract and DTOs         |
 | `vesper_player_android`            | Android implementation built on ExoPlayer |
 | `vesper_player_ios`                | iOS implementation built on AVPlayer      |
+| [vesper_player_macos](https://pub.dev/packages/vesper_player_macos) | Apple Silicon playback and progressive downloads |
+| [vesper_player_desktop](https://pub.dev/packages/vesper_player_desktop) | Linux and Windows playback on x64 and arm64 |
+| [vesper_player_ui](https://pub.dev/packages/vesper_player_ui) | Optional player controls and Stage widgets |
 
 ## Video presentation and portrait playback
 

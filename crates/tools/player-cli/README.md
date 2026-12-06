@@ -34,6 +34,30 @@ or binary metadata and `plugin check` runs bounded native conformance checks.
 metadata for tooling and mobile embedding. `plugin header-verify` verifies
 that the generated C header matches the Rust ABI and compiles as C99 and C++17.
 
+### Mobile native artifact distribution
+
+Generate the registry fragment from the same `vesper-plugin.toml` used to build
+the plugin. For Android, the AAR contains `jni/arm64-v8a/libexample_filter.so`
+and the fragment below. `--artifact` hashes the final library bytes.
+
+```sh
+./scripts/vesper plugin registry-fragment vesper-plugin.toml \
+  --platform android --target aarch64-linux-android --architecture arm64-v8a \
+  --minimum-os 26 --locator-name example_filter --artifact dist/libexample_filter.so \
+  --output assets/vesper/plugins/arm64-v8a/dev.example.filter.json
+```
+
+On iOS, place the generated `vesper-plugin-registry.json` in the matching
+framework bundle before embedding and signing it. The host selects packaged
+capabilities using `VesperPluginReference` on both platforms.
+
+```sh
+./scripts/vesper plugin registry-fragment vesper-plugin.toml \
+  --platform ios --target aarch64-apple-ios --architecture arm64 \
+  --minimum-os 17.0 --locator-name ExampleFilter --bundle-identifier dev.example.filter \
+  --output vesper-plugin-registry.json
+```
+
 ## Repository Workflows
 
 When run from a Vesper source checkout, the CLI also provides checked build,
