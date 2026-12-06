@@ -287,7 +287,7 @@ Flutter 是 federated plugin family：
 - `vesper_player_android`：基于 Android host kit 的 Android 实现。
 - `vesper_player_ios`：基于 `VesperPlayerKit` 的 iOS 实现。
 - `vesper_player_macos`：按需接入的 macOS 预览，支持 libmpv 播放、播放器音量与静音、内嵌轨道选择和渐进式离线下载。
-- `vesper_player_desktop`：Linux 与 Windows 源码预览，使用原生 SDR 纹理。
+- `vesper_player_desktop`：Linux 与 Windows 播放预览，使用原生 SDR 纹理，提供 x64 和 arm64 预编译包。
 - `vesper_player_external_playback`：可选 Android Cast / DLNA 统一控制器，支持本地
   HTTP relay 和系统 Cast route button。
 - `vesper_player_source_normalizer_ffmpeg`：可选 SourceNormalizer 原生依赖包。
@@ -484,7 +484,7 @@ FFmpeg-backed 产物均具备面向现代 arm64 平台的发布路径。构建�
 
 移动端生产播放仍使用 Media3 与 AVPlayer。桌面播放、SDK-managed native-frame、Native
 AudioProcessor、decoder plugin、VideoFilter 与 SourceNormalizer 仍属于实验或显式
-opt-in 能力。Flutter macOS 有独立的预览打包和宿主验证流程，Linux 和 Windows 以源码预览方式交付。
+opt-in 能力。Flutter macOS 有独立的预览打包和宿主验证流程，Linux 和 Windows 提供 x64 和 arm64 预编译包。
 
 ## 许可
 

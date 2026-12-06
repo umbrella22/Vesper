@@ -192,7 +192,7 @@ commit and an ancestor release tag. It checks that the Plugin SDK production
 sources, manifests, lockfile, toolchain, public plugin resources, and CLI archive
 documents match the tag; CLI integration tests and unrelated platform wrappers
 may contain fixes. The workflow validates the repaired checkout, publishes the
-Rust package set, rebuilds all three CLI archives, and completes the GitHub
+Rust package set, rebuilds all five CLI archives, and completes the GitHub
 Release. Release notes record both the original tag commit and the commit used
 to build the artifacts. Existing registry archives must still match their
 published checksums before publication can resume.

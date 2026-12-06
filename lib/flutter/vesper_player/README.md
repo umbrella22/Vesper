@@ -12,7 +12,7 @@ backend's capabilities before enabling optional controls.
 
 ## Platform Support
 
-| Feature | Android | iOS | macOS opt-in preview | Linux / Windows source preview |
+| Feature | Android | iOS | macOS opt-in preview | Linux / Windows opt-in preview |
 | --- | --- | --- | --- | --- |
 | Local files and progressive HTTP(S) | Yes | Yes | Yes, clear video | Yes, clear SDR video |
 | Custom HTTP playback headers | Yes | Yes | Progressive HTTP(S), scoped to the resource origin | Progressive HTTP(S), scoped to the resource origin |

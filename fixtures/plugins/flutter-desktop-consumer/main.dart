@@ -10,6 +10,10 @@ Future<void> main() async {
   try {
     await verifyReleasePlayback().timeout(const Duration(seconds: 45));
   } catch (error, stack) {
+    final receipt = Platform.environment['VESPER_CONSUMER_RECEIPT'];
+    if (receipt != null) {
+      await File(receipt).writeAsString('$error\n$stack');
+    }
     stderr.writeln('$error\n$stack');
     exit(1);
   }
@@ -67,12 +71,16 @@ Future<void> verifyReleasePlayback() async {
       await player.snapshots.firstWhere((s) => !s.muted && s.volume == 0.37);
     }
     final picture = frame.videoPresentation!;
-    stdout.writeln(
-      'Release playback: ${picture.displayWidth.toInt()}x'
-      '${picture.displayHeight.toInt()}, ${frame.timeline.positionMs} ms, '
-      '${captureWindow ? 'captured test pattern' : expectedFrame.name}, '
-      'session volume 0.37 retained after unmute.',
-    );
+    final observed =
+        'Release playback: ${picture.displayWidth.toInt()}x'
+        '${picture.displayHeight.toInt()}, ${frame.timeline.positionMs} ms, '
+        '${captureWindow ? 'captured test pattern' : expectedFrame.name}, '
+        'session volume 0.37 retained after unmute.';
+    final receipt = Platform.environment['VESPER_CONSUMER_RECEIPT'];
+    if (receipt != null) {
+      await File(receipt).writeAsString(observed);
+    }
+    stdout.writeln(observed);
   } finally {
     await controller?.dispose();
     await directory.delete(recursive: true);

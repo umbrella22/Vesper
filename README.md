@@ -454,7 +454,7 @@ Flutter is a federated plugin family:
 - `vesper_player_ios`: iOS implementation over `VesperPlayerKit`.
 - `vesper_player_macos`: opt-in preview using libmpv, an AppKit video surface,
   session audio controls and persistent progressive downloads.
-- `vesper_player_desktop`: Linux and Windows source preview with a native SDR texture.
+- `vesper_player_desktop`: Linux and Windows preview with a native SDR texture and prebuilt adapters.
 - `vesper_player_external_playback`: optional Android Cast / DLNA controller
   with local HTTP relay support.
 - `vesper_player_source_normalizer_ffmpeg`: optional experimental native
@@ -735,7 +735,7 @@ Mobile production playback remains Media3 and AVPlayer. Desktop playback,
 SDK-managed native-frame routes, Native `AudioProcessor`, decoder plugins,
 `VideoFilter`, and `SourceNormalizer` remain experimental or opt-in. Flutter
 macOS has a separate preview packaging and consumer verification path.
-Linux and Windows ship as a Flutter source preview.
+Linux and Windows ship x64 and arm64 Flutter preview packages.
 
 ## License
 

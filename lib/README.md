@@ -113,7 +113,7 @@ lists the dependencies for an app targeting all three platforms.
 | [`vesper_player_android`](flutter/vesper_player_android/README.md) | Android MethodChannel / EventChannel adapter over the Android host kit |
 | [`vesper_player_ios`](flutter/vesper_player_ios/README.md) | iOS MethodChannel / EventChannel adapter over `VesperPlayerKit` |
 | [`vesper_player_macos`](flutter/vesper_player_macos/README.md) | Experimental macOS libmpv playback, AppKit video view and persistent offline downloads |
-| [`vesper_player_desktop`](flutter/vesper_player_desktop/README.md) | Source preview for Linux and Windows with a native SDR playback texture |
+| [`vesper_player_desktop`](flutter/vesper_player_desktop/README.md) | Linux and Windows preview with a native SDR playback texture and prebuilt bridges |
 | [`vesper_player_external_playback`](flutter/vesper_player_external_playback/README.md) | Optional Android Cast / DLNA and relay integration |
 | [`vesper_player_source_normalizer_ffmpeg`](flutter/vesper_player_source_normalizer_ffmpeg/README.md) | Experimental optional Android/iOS SourceNormalizer artifact package |
 | [`vesper_player_remux_ffmpeg`](flutter/vesper_player_remux_ffmpeg/README.md) | Optional Android/iOS post-download MP4 remux artifact package |
@@ -132,7 +132,7 @@ public models.
 | HarmonyOS (native preview) | API 26+ | arm64 phones and tablets |
 | Flutter mobile | Dart 3.6+, Flutter 3.47.2+ | Android and iOS through the native host kits |
 | Flutter macOS preview | Flutter 3.47.2+, SwiftPM, macOS 12+ and compatible libmpv | Apple Silicon arm64 bridge. The app supplies arm64 libmpv. |
-| Flutter Linux / Windows source preview | Flutter 3.47.2+, the Rust desktop bridge and libmpv client API 2 | Native SDR texture on x64 and arm64. Release ZIPs include the adapter and native bridge. The app supplies libmpv. |
+| Flutter Linux / Windows preview | Flutter 3.47.2+, the Rust desktop bridge and libmpv client API 2.5+ (2.x) | Native SDR texture on x64 and arm64. Release ZIPs include the adapter and native bridge. The app supplies libmpv. |
 
 Older mobile OS versions, 32-bit Android, Intel Android ABIs, and Intel iOS
 Simulator are outside the current product boundary.

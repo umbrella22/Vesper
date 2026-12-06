@@ -230,7 +230,10 @@ jobs:
           archive_base="vesper-v${VERSION}-${TARGET_TRIPLE}"
           staging="release-assets/${archive_base}"
           mkdir -p "$staging"
-          cp "target/${TARGET_TRIPLE}/release/${EXECUTABLE_NAME}" "$staging/"
+          binary="target/${TARGET_TRIPLE}/release/${EXECUTABLE_NAME}"
+          version_output="$("$binary" --version)"
+          [[ "${version_output%$'\r'}" == "vesper ${VERSION}" ]]
+          cp "$binary" "$staging/"
           cp README.md LICENSE NOTICE THIRD_PARTY_NOTICES.md "$staging/"
 
           if [[ "$ARCHIVE_KIND" == "zip" ]]; then

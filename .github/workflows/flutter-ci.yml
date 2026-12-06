@@ -43,7 +43,6 @@ on:
   push:
     branches:
       - main
-      - "codex/desktop-sdk-distribution"
     paths:
       - ".github/workflows/flutter-ci.yml"
       - ".github/workflows/flutter-macos-preview.yml"

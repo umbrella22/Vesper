@@ -64,7 +64,14 @@ def verify(work, platform, play, archive=None):
             raise SystemExit("The installed Flutter runtime differs from the release archive")
     print(f"Release host includes {runtime.name}", flush=True)
     if play:
-        subprocess.run([str(binary)], cwd=binary.parent, timeout=65, check=True)
+        # A Windows GUI process can exit before Dart starts and has no console by default.
+        receipt = work / "playback.txt"
+        result = subprocess.run([str(binary)], cwd=binary.parent, timeout=65,
+                                env={**os.environ, "VESPER_CONSUMER_RECEIPT": str(receipt)})
+        observed = receipt.read_text(encoding="utf-8") if receipt.is_file() else ""
+        print(observed, flush=True)
+        if result.returncode or not observed.startswith("Release playback:"):
+            raise SystemExit(f"Missing successful playback receipt (process exit {result.returncode})")
 
 
 if __name__ == "__main__":
