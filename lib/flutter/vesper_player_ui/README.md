@@ -35,15 +35,15 @@ Use the hosted packages for normal application integration:
 
 ```yaml
 dependencies:
-  vesper_player: 0.8.0
-  vesper_player_ui: 0.8.0
+  vesper_player: 0.15.0
+  vesper_player_ui: 0.15.0
 ```
 
 Repository development first runs
 `./scripts/vesper flutter local-overrides`. External hosts that intentionally
 consume a source checkout must configure the root-level federated package
 overrides described in the
-[`vesper_player` installation guide](../vesper_player/README.md#installation):
+[`vesper_player` installation guide](https://pub.dev/packages/vesper_player#installation).
 
 ```yaml
 dependencies:

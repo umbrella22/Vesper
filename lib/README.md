@@ -17,13 +17,13 @@ Flutter Dart API
   +-> MethodChannel / EventChannel -> Android host kit
   +-> MethodChannel / EventChannel -> iOS host kit
   +-> macOS opt-in plugin -> Swift / VesperDesktop -> host-supplied libmpv
-  +-> Linux / Windows source plugin -> native Flutter texture / VesperDesktop -> host-supplied libmpv
+  +-> Linux / Windows opt-in plugin -> native Flutter texture / VesperDesktop -> host-supplied libmpv
 ```
 
-Media3 and AVPlayer remain the production mobile playback engines. The Rust
-layer defines shared source, timeline, track, policy, download, event, error,
-capability, and diagnostic semantics. Flutter adapts the same native host kits;
-it does not call JNI or C FFI directly.
+The Rust layer defines shared source, timeline, track, policy, download, event,
+error and diagnostic models. Flutter mobile calls the Android or iOS host kit.
+On desktop, the native Flutter plugin connects the Rust/libmpv session to an
+AppKit view on macOS or a Flutter texture on Linux and Windows.
 
 ## Package Selection
 
@@ -75,11 +75,10 @@ consumers, including `vesper_player_ios`, must not request a separate
 plugin and the three matching FFmpeg component targets.
 
 For repository-local examples and archive verification,
-`ios/VesperPlayerOptionalPlugins` still exposes seven direct binary products.
-The three `VesperFFmpeg*` products are shared FFmpeg component dependencies;
-the other four are plugin frameworks. Remote application consumers should use
-the capability-level products above instead of wiring those seven targets.
-There is no aggregate umbrella product.
+[`ios/VesperPlayerOptionalPlugins`](ios/VesperPlayerOptionalPlugins/Package.swift)
+exposes the three `VesperFFmpeg*` component frameworks and the remux,
+SourceNormalizer and VideoToolbox decoder plugins. Remote apps can select remux
+or source normalization through the SwiftPM products above.
 
 ### HarmonyOS preview
 
@@ -112,8 +111,8 @@ lists the dependencies for an app targeting all three platforms.
 | [`vesper_player_platform_interface`](flutter/vesper_player_platform_interface/README.md) | Shared public DTOs and federated platform contract |
 | [`vesper_player_android`](flutter/vesper_player_android/README.md) | Android MethodChannel / EventChannel adapter over the Android host kit |
 | [`vesper_player_ios`](flutter/vesper_player_ios/README.md) | iOS MethodChannel / EventChannel adapter over `VesperPlayerKit` |
-| [`vesper_player_macos`](flutter/vesper_player_macos/README.md) | Experimental macOS libmpv playback, AppKit video view and persistent offline downloads |
-| [`vesper_player_desktop`](flutter/vesper_player_desktop/README.md) | Linux and Windows preview with a native SDR playback texture and prebuilt bridges |
+| [`vesper_player_macos`](flutter/vesper_player_macos/README.md) | Apple Silicon preview with an AppKit/Metal view, per-player audio controls and persistent progressive downloads |
+| [`vesper_player_desktop`](flutter/vesper_player_desktop/README.md) | Linux and Windows preview with a native SDR texture and per-player audio controls. One hosted package includes x64 and arm64 for both systems. |
 | [`vesper_player_external_playback`](flutter/vesper_player_external_playback/README.md) | Optional Android Cast / DLNA and relay integration |
 | [`vesper_player_source_normalizer_ffmpeg`](flutter/vesper_player_source_normalizer_ffmpeg/README.md) | Experimental optional Android/iOS SourceNormalizer artifact package |
 | [`vesper_player_remux_ffmpeg`](flutter/vesper_player_remux_ffmpeg/README.md) | Optional Android/iOS post-download MP4 remux artifact package |
@@ -132,7 +131,7 @@ public models.
 | HarmonyOS (native preview) | API 26+ | arm64 phones and tablets |
 | Flutter mobile | Dart 3.6+, Flutter 3.47.2+ | Android and iOS through the native host kits |
 | Flutter macOS preview | Flutter 3.47.2+, SwiftPM, macOS 12+ and compatible libmpv | Apple Silicon arm64 bridge. The app supplies arm64 libmpv. |
-| Flutter Linux / Windows preview | Flutter 3.47.2+, the Rust desktop bridge and libmpv client API 2.5+ (2.x) | Native SDR texture on x64 and arm64. Release ZIPs include the adapter and native bridge. The app supplies libmpv. |
+| Flutter Linux / Windows preview | Flutter 3.47.2+, host-supplied libmpv with client API 2.5+ (2.x) | x64 and arm64 for both systems. CMake selects the prebuilt bridge from pub.dev. Single-target ZIPs are also available. |
 
 Older mobile OS versions, 32-bit Android, Intel Android ABIs, and Intel iOS
 Simulator are outside the current product boundary.
