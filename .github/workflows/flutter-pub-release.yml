@@ -17,14 +17,6 @@ env:
   RELEASE_TAG: ${{ github.ref_name }}
 
 jobs:
-  build-macos-preview:
-    if: vars.VESPER_FLUTTER_PUBLISH_MACOS == 'true'
-    uses: ./.github/workflows/flutter-macos-preview.yml
-    with:
-      release_tag: ${{ github.ref_name }}
-    permissions:
-      contents: read
-
   publish-flutter-packages:
     name: Publish Flutter packages to pub.dev
     runs-on: ubuntu-latest
@@ -136,7 +128,7 @@ jobs:
   publish-macos-preview:
     name: Publish opt-in Flutter macOS preview
     if: vars.VESPER_FLUTTER_PUBLISH_MACOS == 'true'
-    needs: [publish-flutter-packages, build-macos-preview]
+    needs: publish-flutter-packages
     runs-on: ubuntu-latest
     environment: pub.dev
     steps:
@@ -145,10 +137,21 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-vesper-cli
       - run: ./scripts/vesper release prepare-from-tag "$RELEASE_TAG"
-      - uses: actions/download-artifact@v8
-        with:
-          name: flutter-macos-preview-bridge
-          path: lib/flutter/vesper_player_macos/macos/vesper_player_macos
+      - name: Stage the verified bridge from the product release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/vesper-release-bridge"
+          archive=VesperDesktop.xcframework.zip
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$archive" --pattern SHA256SUMS.txt --dir "$stage"
+          (
+            cd "$stage"
+            grep -E '^[[:xdigit:]]{64}  VesperDesktop\.xcframework\.zip$' SHA256SUMS.txt | sha256sum --check --strict -
+          )
+          cp "$stage/$archive" lib/flutter/vesper_player_macos/macos/vesper_player_macos/
       - uses: dart-lang/setup-dart@v1
       - uses: subosito/flutter-action@v2
         with:

@@ -335,18 +335,19 @@ app supplies libmpv. Run `./scripts/flutter/verify-macos-consumer.sh STAGE`
 against a staged family to exercise playback and offline downloads in a new
 macOS application. The same script accepts `--hosted VERSION` after publication.
 
-For the first macOS publication, use a **new** release version shared by the
-controller, platform interface and adapter. Publish the matching mobile family
-first. Each product tag builds and tests the arm64 ZIP and uploads the
-`flutter-macos-preview-bridge` workflow artifact. Place the downloaded ZIP in
+Each product tag builds and tests the arm64 bridge and publishes
+`VesperDesktop.xcframework.zip` with `SHA256SUMS.txt` on GitHub Releases.
+After the matching mobile Flutter packages are available, the macOS pub
+publisher downloads that ZIP, checks its SHA-256 and embeds it in
+`vesper_player_macos`. A fresh macOS consumer exercises the published package.
+Enable trusted publishing for the macOS package and set the GitHub repository
+variable `VESPER_FLUTTER_PUBLISH_MACOS=true` to run these two jobs.
+
+For publication with the package owner's Dart credentials, download and
+verify the same GitHub Release ZIP, then place it in
 `lib/flutter/vesper_player_macos/macos/vesper_player_macos/` in the matching
-release checkout. From that checkout, the package owner runs the same
-`flutter pub-publish` command with `--include-macos` and the tagged publication
-version. Configure the new package for trusted publishing, then set the GitHub
-repository variable `VESPER_FLUTTER_PUBLISH_MACOS=true` for subsequent tags.
-The desktop job builds and tests on macOS, passes that exact ZIP to the Ubuntu
-publisher, and tests the hosted package on macOS. The mobile publication job
-runs independently.
+tag checkout. Run `flutter pub-publish` with `--include-macos` and the
+tagged publication version after the mobile Flutter packages are available.
 
 Linux and Windows releases include one Flutter adapter ZIP per target
 architecture (x64 or arm64). Each ZIP includes the adapter source, notices and the
