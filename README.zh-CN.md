@@ -218,11 +218,11 @@ scripts/vesper ffi c-host-smoke
 
 ### 插件开发
 
-插件 CLI 和 Rust author SDK 使用统一的 `0.14.0` 版本。CLI 可直接从 crates.io
+插件 CLI 和 Rust author SDK 使用统一的 `0.15.0` 版本。CLI 可直接从 crates.io
 安装：
 
 ```sh
-cargo install vesper-player-cli --version 0.14.0 --locked
+cargo install vesper-player-cli --version 0.15.0 --locked
 vesper --version
 ```
 
@@ -230,7 +230,7 @@ Native 插件的 Cargo 依赖写法如下：
 
 ```toml
 [dependencies]
-player-plugin = { package = "vesper-player-plugin", version = "=0.14.0" }
+player-plugin = { package = "vesper-player-plugin", version = "=0.15.0" }
 ```
 
 其中 `vesper-player-plugin` 是 crates.io 上的分发包名，依赖 key
@@ -287,7 +287,7 @@ Flutter 是 federated plugin family：
 - `vesper_player_android`：基于 Android host kit 的 Android 实现。
 - `vesper_player_ios`：基于 `VesperPlayerKit` 的 iOS 实现。
 - `vesper_player_macos`：按需接入的 macOS 预览，支持 libmpv 播放、播放器音量与静音、内嵌轨道选择和渐进式离线下载。
-- `vesper_player_desktop`：Linux 与 Windows 源码预览，使用原生 SDR 纹理。
+- `vesper_player_desktop`：Linux 与 Windows 播放预览，使用原生 SDR 纹理，提供 x64 和 arm64 预编译包。
 - `vesper_player_external_playback`：可选 Android Cast / DLNA 统一控制器，支持本地
   HTTP relay 和系统 Cast route button。
 - `vesper_player_source_normalizer_ffmpeg`：可选 SourceNormalizer 原生依赖包。
@@ -295,8 +295,8 @@ Flutter 是 federated plugin family：
 - `vesper_player_ui`：可选 Flutter 控件与 player stage widgets。
 
 Flutter 主包默认注册 Android 和 iOS。桌面宿主显式依赖对应插件，并提供 libmpv。
-macOS 从 pub.dev 获取预览包，包内包含双架构 SwiftPM 桥接库。Linux 和 Windows 从同版本的
-SDK Git 标签构建桥接库，也可以由宿主提供匹配的二进制。三个桌面平台的依赖写法见
+macOS 从 pub.dev 获取预览包，包内包含 Apple Silicon arm64 SwiftPM 桥接库。Linux 和 Windows
+可从 GitHub Releases 下载 x64 或 arm64 的 Flutter SDK ZIP，也可以从同版本的 Git 标签构建。三个桌面平台的依赖写法见
 [桌面安装示例](lib/flutter/vesper_player/README.md#desktop-playback)。Flutter Web 和 Flutter 鸿蒙尚无播放适配器。各项能力见
 [Flutter 平台对照表](lib/flutter/vesper_player/README.md#platform-support)。
 
@@ -478,13 +478,13 @@ Release AAR / XCFramework 是完全打包的二进制产物。消费这些下载
 
 ## 当前状态
 
-当前工作区版本为 `0.14.0`，鸿蒙 HAR 独立使用预览版本 `0.9.1-harmony.0`。Android、iOS、Flutter、plugin archive 与可选
+当前工作区版本为 `0.15.0`，鸿蒙 HAR 独立使用预览版本 `0.9.1-harmony.0`。Android、iOS、Flutter、plugin archive 与可选
 FFmpeg-backed 产物均具备面向现代 arm64 平台的发布路径。构建、包校验和独立宿主验证命令见
 [发布指南](scripts/README.md)。
 
 移动端生产播放仍使用 Media3 与 AVPlayer。桌面播放、SDK-managed native-frame、Native
 AudioProcessor、decoder plugin、VideoFilter 与 SourceNormalizer 仍属于实验或显式
-opt-in 能力。Flutter macOS 有独立的预览打包和宿主验证流程，Linux 和 Windows 以源码预览方式交付。
+opt-in 能力。Flutter macOS 有独立的预览打包和宿主验证流程，Linux 和 Windows 提供 x64 和 arm64 预编译包。
 
 ## 许可
 

@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/flutter-ci.yml"
       - ".github/workflows/flutter-macos-preview.yml"
+      - ".github/workflows/flutter-texture-bridge.yml"
       - ".github/workflows/flutter-pub-release.yml"
       - ".github/scripts/run-flutter-ios-subtitle-integration.sh"
       - ".github/scripts/prepare-flutter-ios-local-spm.sh"
@@ -45,6 +46,7 @@ on:
     paths:
       - ".github/workflows/flutter-ci.yml"
       - ".github/workflows/flutter-macos-preview.yml"
+      - ".github/workflows/flutter-texture-bridge.yml"
       - ".github/workflows/flutter-pub-release.yml"
       - ".github/scripts/run-flutter-ios-subtitle-integration.sh"
       - ".github/scripts/prepare-flutter-ios-local-spm.sh"
@@ -93,29 +95,7 @@ jobs:
     uses: ./.github/workflows/flutter-macos-preview.yml
 
   flutter-texture-consumer:
-    name: Flutter desktop source consumer (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-rust
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.47.2"
-          channel: stable
-          cache: true
-      - name: Install Linux consumer dependencies
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libmpv2 xvfb xauth
-      - name: Play a fixture in a Linux Release window
-        if: runner.os == 'Linux'
-        run: xvfb-run -a python3 scripts/flutter/verify-texture-consumer.py --play
-      - name: Build the native MSVC Release consumer and check its bundled DLL
-        if: runner.os == 'Windows'
-        run: python scripts/flutter/verify-texture-consumer.py
+    uses: ./.github/workflows/flutter-texture-bridge.yml
 
   flutter-quality:
     name: Flutter Shared Analyze and Test

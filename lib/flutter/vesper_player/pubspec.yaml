@@ -1,6 +1,6 @@
 name: vesper_player
 description: Native-first Flutter video playback and offline downloads for Android and iOS, with opt-in libmpv playback on macOS, Linux, and Windows.
-version: 0.14.0
+version: 0.15.0
 homepage: https://github.com/umbrella22/Vesper
 repository: https://github.com/umbrella22/Vesper
 
@@ -11,9 +11,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  vesper_player_android: ^0.14.0
-  vesper_player_ios: ^0.14.0
-  vesper_player_platform_interface: ^0.14.0
+  vesper_player_android: ^0.15.0
+  vesper_player_ios: ^0.15.0
+  vesper_player_platform_interface: ^0.15.0
 
 dev_dependencies:
   flutter_test:

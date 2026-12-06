@@ -8,9 +8,25 @@ commands belonging to the previous source.
 
 ## Use the release in a Flutter app
 
-Add `vesper_player` from pub.dev and `vesper_player_desktop` from the matching
-Git tag. The [desktop installation example](../vesper_player/README.md#desktop-playback)
-shows both the tag and the package path. Run `flutter pub get` in the app.
+Download `vesper-flutter-linux-{x64,arm64}.zip` or
+`vesper-flutter-windows-{x64,arm64}.zip` for the app's target from the
+matching [SDK release](https://github.com/umbrella22/Vesper/releases).
+Verify the ZIP against the release's `SHA256SUMS.txt` and extract it under
+`vendor/` in the app. For an app distributed on several targets, extract
+the matching ZIP in each target's build directory.
+
+```yaml
+dependencies:
+  vesper_player: 0.15.0
+  vesper_player_desktop:
+    path: vendor/vesper_player_desktop
+```
+
+Run `flutter pub get` and build normally. CMake links the included bridge.
+Windows packages also contain its MSVC import library. Linux packages target
+glibc Linux and are built on Ubuntu 26.04. Each app supplies a target-matched
+libmpv with client API 2.5 or newer in the 2.x series. To build the bridge
+from Rust, use the [Git dependency](../vesper_player/README.md#desktop-playback).
 
 ## Run from the SDK checkout
 
@@ -44,7 +60,7 @@ needs the matching import library beside it as `vesper_desktop.dll.lib`.
 For a Windows project under a deeply nested directory, set `CARGO_TARGET_DIR`
 to a short absolute path before building the Rust bridge from source.
 
-Install libmpv with client API major 2 on Linux (on Debian, `libmpv2`). On
+Install a compatible `libmpv2` on Linux and check the version supplied by the distribution. On
 Windows, place a matching-architecture `libmpv-2.dll` and its runtime
 dependencies next to the host executable. The plugin does not redistribute
 libmpv. Follow its distribution terms when shipping a runtime.

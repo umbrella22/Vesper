@@ -148,7 +148,7 @@ architectures your app can run on also depend on the libmpv build you supply.
 Run the following commands from the repository root.
 
 ```sh
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
+rustup target add aarch64-apple-darwin
 ./scripts/flutter/build-macos-bridge.sh
 ./scripts/vesper flutter local-overrides --include-optional-plugins
 cd examples/flutter-host
@@ -162,9 +162,8 @@ the `open` command when starting a new instance. An HTTP(S) URL also works.
 The [example host](../../../examples/flutter-host/README.md#macos-window)
 includes a file picker, file drops, recent media and a download library.
 
-The staging script builds the signed Vesper bridge for both Mac architectures.
-Use `--host-only` for a native-architecture debug build. Re-run the script
-after changing Rust code. Xcode embeds the bridge via Swift Package Manager.
+The release script builds and signs the arm64 bridge. For a local source
+build, `--host-only` selects the build machine's architecture. Xcode embeds the bridge via Swift Package Manager.
 
 The example loads libmpv from the host. Its runner uses a local development
 configuration without App Sandbox so it can load the Homebrew installation
@@ -178,7 +177,10 @@ script builds only Vesper code.
 ## Consume the preview from another app
 
 Run `flutter pub get` with the [desktop dependencies](../vesper_player/README.md#desktop-playback).
-SwiftPM embeds the universal Vesper bridge included in the hosted macOS package.
+SwiftPM embeds the Apple Silicon bridge included in the hosted macOS package.
+For Flutter projects that still request both Mac architectures, add
+`EXCLUDED_ARCHS[sdk=macosx*] = x86_64` to `macos/Runner/Configs/AppInfo.xcconfig`.
+Version 0.14.0 includes the last universal macOS package.
 For SDK development, stage the packages and point the app's root
 `pubspec_overrides.yaml` at the matching staged directories for those two
 packages, `vesper_player_platform_interface`, `vesper_player_android` and

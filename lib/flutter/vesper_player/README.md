@@ -12,7 +12,7 @@ backend's capabilities before enabling optional controls.
 
 ## Platform Support
 
-| Feature | Android | iOS | macOS opt-in preview | Linux / Windows source preview |
+| Feature | Android | iOS | macOS opt-in preview | Linux / Windows opt-in preview |
 | --- | --- | --- | --- | --- |
 | Local files and progressive HTTP(S) | Yes | Yes | Yes, clear video | Yes, clear SDR video |
 | Custom HTTP playback headers | Yes | Yes | Progressive HTTP(S), scoped to the resource origin | Progressive HTTP(S), scoped to the resource origin |
@@ -71,15 +71,15 @@ federated implementations resolve automatically:
 
 ```yaml
 dependencies:
-  vesper_player: 0.14.0
+  vesper_player: 0.15.0
   # Optional unified Android Cast / DLNA external playback.
-  vesper_player_external_playback: 0.14.0
+  vesper_player_external_playback: 0.15.0
   # Optional stage controls and AirPlay route button.
-  vesper_player_ui: 0.14.0
+  vesper_player_ui: 0.15.0
   # Optional normalized-resource playback.
-  vesper_player_source_normalizer_ffmpeg: 0.14.0
+  vesper_player_source_normalizer_ffmpeg: 0.15.0
   # Optional post-download MP4 remux.
-  vesper_player_remux_ffmpeg: 0.14.0
+  vesper_player_remux_ffmpeg: 0.15.0
 ```
 
 ### Desktop playback
@@ -89,20 +89,21 @@ three uses these direct dependencies in `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  vesper_player: 0.14.0
-  vesper_player_macos: 0.14.0
+  vesper_player: 0.15.0
+  vesper_player_macos: 0.15.0
   vesper_player_desktop:
     git:
       url: https://github.com/umbrella22/Vesper.git
-      ref: v0.14.0
+      ref: v0.15.0
       path: lib/flutter/vesper_player_desktop
 ```
 
 The two hosted packages and the Git tag share the same SDK version. Run
 `flutter pub get` and commit `pubspec.lock` with the app. Each desktop host
-supplies libmpv. SwiftPM embeds the universal bridge included in the macOS
-package. CMake builds the Rust bridge from the pinned Git checkout on Linux
-and Windows. See the [macOS runtime setup](../vesper_player_macos/README.md#consume-the-preview-from-another-app)
+supplies libmpv. SwiftPM embeds the arm64 bridge included in the macOS
+package. Linux and Windows can build the Rust bridge from Git or use a
+[prebuilt adapter ZIP](../vesper_player_desktop/README.md#use-the-release-in-a-flutter-app)
+for x64 or arm64. See the [macOS runtime setup](../vesper_player_macos/README.md#consume-the-preview-from-another-app)
 and [Linux and Windows runtime setup](../vesper_player_desktop/README.md#native-build-and-runtime).
 
 ### SDK source development

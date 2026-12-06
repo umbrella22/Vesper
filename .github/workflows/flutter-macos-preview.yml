@@ -3,6 +3,9 @@ name: Flutter macOS preview
 on:
   workflow_call:
     inputs:
+      source_ref:
+        type: string
+        default: ""
       release_tag:
         description: Prepare package metadata from this tag before building the bridge.
         type: string
@@ -13,12 +16,13 @@ permissions:
 
 jobs:
   consumer:
-    name: Universal bridge and windowed Flutter consumer
+    name: Apple Silicon bridge and windowed Flutter consumer
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ref: ${{ inputs.source_ref || github.sha }}
       - uses: ./.github/actions/select-xcode
         with:
           minimum-major: "16"
@@ -30,14 +34,14 @@ jobs:
         run: ./scripts/vesper release prepare-from-tag "$RELEASE_TAG"
       - name: Install bridge targets and playback tools
         run: |
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustup target add aarch64-apple-darwin
           brew install cbindgen ffmpeg mpv
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.47.2"
           channel: stable
           cache: true
-      - name: Build universal SwiftPM bridge
+      - name: Build Apple Silicon SwiftPM bridge
         run: ./scripts/flutter/build-macos-bridge.sh
       - name: Validate pub packages and run a fresh macOS consumer
         env:
@@ -47,7 +51,6 @@ jobs:
           ./scripts/vesper flutter pub-dry-run "$stage" --include-macos
           ./scripts/flutter/verify-macos-consumer.sh "$stage"
       - name: Upload verified bridge for the tag publisher
-        if: inputs.release_tag != ''
         uses: actions/upload-artifact@v7
         with:
           name: flutter-macos-preview-bridge

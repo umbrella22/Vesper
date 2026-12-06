@@ -466,6 +466,22 @@ jobs:
     secrets:
       HARMONY_SDK_TOKEN: ${{ secrets.HARMONY_SDK_TOKEN }}
 
+  desktop-textures:
+    name: Flutter Linux and Windows SDKs
+    needs: release-checks
+    uses: ./.github/workflows/flutter-texture-bridge.yml
+    with:
+      source_ref: ${{ needs.release-checks.outputs.commit }}
+      release_tag: ${{ inputs.tag_name || github.ref_name }}
+
+  desktop-macos:
+    name: Flutter Apple Silicon SDK
+    needs: release-checks
+    uses: ./.github/workflows/flutter-macos-preview.yml
+    with:
+      source_ref: ${{ needs.release-checks.outputs.commit }}
+      release_tag: ${{ inputs.tag_name || github.ref_name }}
+
   publish-release:
     name: Publish VesperPlayerKit Release
     runs-on: ubuntu-latest
@@ -477,6 +493,8 @@ jobs:
       - android-samples
       - ios-lib
       - harmony-hars
+      - desktop-textures
+      - desktop-macos
 
     steps:
       - name: Checkout
@@ -515,6 +533,12 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Download Apple Silicon bridge
+        uses: actions/download-artifact@v8
+        with:
+          name: flutter-macos-preview-bridge
+          path: release-assets
+
       - name: Prepare release version metadata
         run: |
           ./scripts/vesper release prepare-from-tag "${RELEASE_TAG}"
@@ -531,6 +555,9 @@ jobs:
           shopt -s nullglob
           for har in vesper-player-kit.har vesper-player-kit-arkui.har vesper-player-kit-arkui-ui.har; do
             test -s "$har" || { echo "Missing HarmonyOS release asset: $har" >&2; exit 1; }
+          done
+          for sdk in vesper-flutter-{linux,windows}-{x64,arm64}.zip VesperDesktop.xcframework.zip; do
+            test -s "$sdk" || { echo "Missing desktop release asset: $sdk" >&2; exit 1; }
           done
           release_payloads=( *.aar *.har *.zip *.apk *.tar.xz )
           if (( ${#release_payloads[@]} == 0 )); then

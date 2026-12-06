@@ -15,6 +15,29 @@ const HARMONY_HARS: [(&str, &str); 3] = [
     ("vesper-player-kit-arkui-ui.har", "Optional ArkUI controls"),
 ];
 
+const DESKTOP_SDKS: [(&str, &str); 5] = [
+    (
+        "vesper-flutter-linux-x64.zip",
+        "Flutter Linux x64 adapter and bridge",
+    ),
+    (
+        "vesper-flutter-linux-arm64.zip",
+        "Flutter Linux ARM64 adapter and bridge",
+    ),
+    (
+        "vesper-flutter-windows-x64.zip",
+        "Flutter Windows x64 adapter, DLL and MSVC import library",
+    ),
+    (
+        "vesper-flutter-windows-arm64.zip",
+        "Flutter Windows ARM64 adapter, DLL and MSVC import library",
+    ),
+    (
+        "VesperDesktop.xcframework.zip",
+        "Flutter macOS Apple Silicon bridge for SwiftPM",
+    ),
+];
+
 pub fn generate(
     root: &Path,
     environment: &ReleaseEnvironment,
@@ -82,6 +105,9 @@ pub fn generate(
         download_base: download_base.as_deref(),
         release_channel: release_channel(tag),
         ffmpeg_source: &ffmpeg_source,
+        has_desktop_sdks: DESKTOP_SDKS
+            .iter()
+            .all(|(name, _)| output_directory.join(name).is_file()),
         has_harmony_hars: HARMONY_HARS
             .iter()
             .all(|(name, _)| output_directory.join(name).is_file()),
@@ -101,6 +127,7 @@ struct NotesInput<'a> {
     release_channel: &'static str,
     ffmpeg_source: &'a str,
     has_harmony_hars: bool,
+    has_desktop_sdks: bool,
     summaries: &'a ChangelogSummaries,
     contributors: &'a [String],
 }
@@ -546,6 +573,14 @@ fn render_notes(input: NotesInput<'_>) -> String {
         line(&mut output, "### HarmonyOS native preview (API 26+, arm64)");
         blank(&mut output);
         for (asset, label) in HARMONY_HARS {
+            download(&mut output, input.download_base, asset, label);
+        }
+        blank(&mut output);
+    }
+    if input.has_desktop_sdks {
+        line(&mut output, "### Flutter desktop");
+        blank(&mut output);
+        for (asset, label) in DESKTOP_SDKS {
             download(&mut output, input.download_base, asset, label);
         }
         blank(&mut output);

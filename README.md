@@ -337,11 +337,11 @@ host capabilities.
 The package coordinates use the workspace release version.
 
 ```sh
-cargo install vesper-player-cli --version 0.14.0 --locked
+cargo install vesper-player-cli --version 0.15.0 --locked
 ```
 
 ```toml
-player-plugin = { package = "vesper-player-plugin", version = "=0.14.0" }
+player-plugin = { package = "vesper-player-plugin", version = "=0.15.0" }
 ```
 
 Native libraries built against earlier plugin interfaces require a rebuild and
@@ -454,7 +454,7 @@ Flutter is a federated plugin family:
 - `vesper_player_ios`: iOS implementation over `VesperPlayerKit`.
 - `vesper_player_macos`: opt-in preview using libmpv, an AppKit video surface,
   session audio controls and persistent progressive downloads.
-- `vesper_player_desktop`: Linux and Windows source preview with a native SDR texture.
+- `vesper_player_desktop`: Linux and Windows preview with a native SDR texture and prebuilt adapters.
 - `vesper_player_external_playback`: optional Android Cast / DLNA controller
   with local HTTP relay support.
 - `vesper_player_source_normalizer_ffmpeg`: optional experimental native
@@ -465,8 +465,8 @@ Flutter is a federated plugin family:
 
 The main Flutter package registers Android and iOS. Desktop apps add an
 implementation directly and supply libmpv. The macOS package on pub.dev includes a
-universal SwiftPM bridge. Linux and Windows build their bridge from the matching
-SDK Git tag or supply a compatible binary. The [desktop installation example](lib/flutter/vesper_player/README.md#desktop-playback)
+SwiftPM bridge for Apple Silicon. Linux and Windows can use the x64 or arm64
+Flutter SDK ZIP from GitHub Releases or build the bridge from the matching Git tag. The [desktop installation example](lib/flutter/vesper_player/README.md#desktop-playback)
 lists the dependencies for each platform. Flutter Web and Flutter
 HarmonyOS have no playback adapter. See the
 [Flutter support matrix](lib/flutter/vesper_player/README.md#platform-support).
@@ -725,7 +725,7 @@ generation tasks during their own Gradle / Xcode build.
 
 ## Current Status
 
-The workspace and package metadata identify the `0.14.0` product version.
+The workspace and package metadata identify the `0.15.0` product version.
 The HarmonyOS HARs use the independent preview version `0.9.1-harmony.0`.
 The [changelog](CHANGELOG.md) records product changes. The
 [release guide](scripts/README.md) lists the packaging and consumer checks, and
@@ -735,7 +735,7 @@ Mobile production playback remains Media3 and AVPlayer. Desktop playback,
 SDK-managed native-frame routes, Native `AudioProcessor`, decoder plugins,
 `VideoFilter`, and `SourceNormalizer` remain experimental or opt-in. Flutter
 macOS has a separate preview packaging and consumer verification path.
-Linux and Windows ship as a Flutter source preview.
+Linux and Windows ship x64 and arm64 Flutter preview packages.
 
 ## License
 
