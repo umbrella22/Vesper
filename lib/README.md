@@ -101,8 +101,8 @@ files and list their hashes in `SHA256SUMS.txt`. The
 ### Flutter
 
 Flutter is a federated package family. The main package registers Android and
-iOS. Desktop hosts add `vesper_player_macos` from pub.dev or
-`vesper_player_desktop` from the matching SDK Git tag for Linux and Windows.
+iOS. Desktop hosts add `vesper_player_macos` for Apple Silicon or
+`vesper_player_desktop` for Linux and Windows (x64 and arm64) from pub.dev.
 The [desktop installation example](flutter/vesper_player/README.md#desktop-playback)
 lists the dependencies for an app targeting all three platforms.
 

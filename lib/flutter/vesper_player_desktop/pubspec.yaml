@@ -1,6 +1,8 @@
 name: vesper_player_desktop
-description: Experimental Flutter Linux and Windows libmpv player with a native video texture.
+description: Flutter Linux and Windows playback plugin with a native video texture, prebuilt x64 and arm64 bridges, and host-supplied libmpv.
 version: 0.15.0
+homepage: https://github.com/umbrella22/Vesper
+repository: https://github.com/umbrella22/Vesper
 publish_to: none
 environment:
   sdk: ">=3.6.0 <4.0.0"

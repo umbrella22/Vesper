@@ -8,25 +8,25 @@ commands belonging to the previous source.
 
 ## Use the release in a Flutter app
 
-Download `vesper-flutter-linux-{x64,arm64}.zip` or
-`vesper-flutter-windows-{x64,arm64}.zip` for the app's target from the
-matching [SDK release](https://github.com/umbrella22/Vesper/releases).
-Verify the ZIP against the release's `SHA256SUMS.txt` and extract it under
-`vendor/` in the app. For an app distributed on several targets, extract
-the matching ZIP in each target's build directory.
+Add both packages from pub.dev to the app's `pubspec.yaml`:
 
 ```yaml
 dependencies:
   vesper_player: 0.15.0
-  vesper_player_desktop:
-    path: vendor/vesper_player_desktop
+  vesper_player_desktop: 0.15.0
 ```
 
-Run `flutter pub get` and build normally. CMake links the included bridge.
-Windows packages also contain its MSVC import library. Linux packages target
-glibc Linux and are built on Ubuntu 26.04. Each app supplies a target-matched
-libmpv with client API 2.5 or newer in the 2.x series. To build the bridge
-from Rust, use the [Git dependency](../vesper_player/README.md#desktop-playback).
+Run `flutter pub get` and build the app. CMake selects the prebuilt bridge for
+Linux or Windows and the application's x64 or arm64 target. Windows includes
+the matching MSVC import library. The Linux bridges target glibc and are built
+on Ubuntu 26.04. Each app supplies a target-matched libmpv with client API 2.5
+or newer in the 2.x series.
+
+For a single-platform vendored build, download the matching
+`vesper-flutter-{linux,windows}-{x64,arm64}.zip` from the
+[SDK release](https://github.com/umbrella22/Vesper/releases), check it against
+`SHA256SUMS.txt`, extract it under `vendor/` and use
+`path: vendor/vesper_player_desktop` for this dependency.
 
 ## Run from the SDK checkout
 
@@ -51,10 +51,10 @@ dependency_overrides:
 
 ## Native build and runtime
 
-After `flutter pub get`, build the host with `flutter build linux` or
-`flutter build windows`. CMake builds the release Rust bridge with the
-workspace toolchain and bundles it beside the executable on Windows or under
-`lib/` in the Linux bundle. A build that stages the Rust bridge separately can
+Build the host with `flutter build linux` or `flutter build windows`. A Git or
+workspace dependency builds the release Rust bridge from source. A pub.dev or
+release ZIP dependency uses its prebuilt bridge. Both place the library beside
+the executable on Windows or under `lib/` in the Linux bundle. A build that stages the Rust bridge separately can
 set `VESPER_DESKTOP_LIBRARY` to its absolute path. A Windows MSVC build also
 needs the matching import library beside it as `vesper_desktop.dll.lib`.
 For a Windows project under a deeply nested directory, set `CARGO_TARGET_DIR`

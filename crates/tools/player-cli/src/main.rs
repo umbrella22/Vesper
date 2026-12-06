@@ -899,6 +899,19 @@ struct FlutterPubArgs {
     /// Includes the opt-in macOS package with its staged arm64 SwiftPM bridge.
     #[arg(long)]
     include_macos: bool,
+    /// Includes the Linux/Windows plugin using the four release ZIPs and SHA256SUMS.txt in DIR.
+    #[arg(long, value_name = "DIR")]
+    desktop_archives: Option<PathBuf>,
+}
+
+impl FlutterPubArgs {
+    fn selection(&self) -> flutter::PubSelection<'_> {
+        flutter::PubSelection::new(
+            flutter::include_optional_plugins(self.include_optional_plugins),
+            self.include_macos,
+            self.desktop_archives.as_deref(),
+        )
+    }
 }
 
 #[derive(Debug, Args)]
@@ -1972,13 +1985,11 @@ fn run_flutter(arguments: FlutterArgs) -> CliResult<()> {
         FlutterCommand::StagePub(arguments) => {
             let stdout = io::stdout();
             let mut output = stdout.lock();
-            let include_optional =
-                flutter::include_optional_plugins(arguments.include_optional_plugins);
             flutter::stage_pub_packages(
                 &root,
                 arguments.output_directory.as_deref(),
                 arguments.version.as_deref(),
-                &flutter::selected_packages(include_optional, arguments.include_macos),
+                &arguments.selection(),
                 &mut output,
             )
             .map_err(map_flutter_error)
@@ -1986,13 +1997,11 @@ fn run_flutter(arguments: FlutterArgs) -> CliResult<()> {
         FlutterCommand::PubDryRun(arguments) => {
             let stdout = io::stdout();
             let mut output = stdout.lock();
-            let include_optional =
-                flutter::include_optional_plugins(arguments.include_optional_plugins);
             flutter::dry_run_pub_packages(
                 &root,
                 arguments.output_directory.as_deref(),
                 arguments.version.as_deref(),
-                &flutter::selected_packages(include_optional, arguments.include_macos),
+                &arguments.selection(),
                 &mut output,
             )
             .map_err(map_flutter_error)
@@ -2002,13 +2011,11 @@ fn run_flutter(arguments: FlutterArgs) -> CliResult<()> {
             let stderr = io::stderr();
             let mut output = stdout.lock();
             let mut diagnostics = stderr.lock();
-            let include_optional =
-                flutter::include_optional_plugins(arguments.include_optional_plugins);
             flutter::publish_pub_packages(
                 &root,
                 arguments.output_directory.as_deref(),
                 arguments.version.as_deref(),
-                &flutter::selected_packages(include_optional, arguments.include_macos),
+                &arguments.selection(),
                 &mut output,
                 &mut diagnostics,
             )

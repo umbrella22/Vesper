@@ -120,7 +120,7 @@ check before exposing advanced controls.
 
 The Flutter column covers the published mobile implementations. The
 [macOS package](lib/flutter/vesper_player_macos/README.md) and
-[Linux and Windows source plugin](lib/flutter/vesper_player_desktop/README.md)
+[Linux and Windows package](lib/flutter/vesper_player_desktop/README.md)
 document the desktop capabilities and runtime requirements.
 
 ## DRM Boundary
@@ -465,8 +465,8 @@ Flutter is a federated plugin family:
 
 The main Flutter package registers Android and iOS. Desktop apps add an
 implementation directly and supply libmpv. The macOS package on pub.dev includes a
-SwiftPM bridge for Apple Silicon. Linux and Windows can use the x64 or arm64
-Flutter SDK ZIP from GitHub Releases or build the bridge from the matching Git tag. The [desktop installation example](lib/flutter/vesper_player/README.md#desktop-playback)
+SwiftPM bridge for Apple Silicon. The Linux and Windows package on pub.dev includes
+both x64 and arm64 bridges. GitHub Releases also provides a ZIP per target. The [desktop installation example](lib/flutter/vesper_player/README.md#desktop-playback)
 lists the dependencies for each platform. Flutter Web and Flutter
 HarmonyOS have no playback adapter. See the
 [Flutter support matrix](lib/flutter/vesper_player/README.md#platform-support).

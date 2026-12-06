@@ -349,16 +349,22 @@ verify the same GitHub Release ZIP, then place it in
 tag checkout. Run `flutter pub-publish` with `--include-macos` and the
 tagged publication version after the mobile Flutter packages are available.
 
-Linux and Windows releases include one Flutter adapter ZIP per target
-architecture (x64 or arm64). Each ZIP includes the adapter source, notices and the
-matching compiled Rust bridge. The source package is also available from Git.
-`flutter local-overrides` resolves its platform interface locally. Pub staging
-excludes this source package. Its [integration guide](../lib/flutter/vesper_player_desktop/README.md)
-describes how CMake builds or links the Rust bridge and where to install libmpv.
-On Windows, `python scripts/flutter/verify-texture-consumer.py` builds a fresh
-MSVC Release host and verifies the bundled DLL. On Linux with libmpv installed,
-`xvfb-run -a python3 scripts/flutter/verify-texture-consumer.py --play`
-also verifies the first decoded texture, playhead and per-player audio state.
+Linux and Windows share the opt-in `vesper_player_desktop` package on pub.dev.
+The tag workflow downloads all four `vesper-flutter-{linux,windows}-{x64,arm64}.zip`
+files and `SHA256SUMS.txt` from the GitHub Release. Pass their directory to
+`flutter stage-pub`, `flutter pub-dry-run` or `flutter pub-publish` with
+`--desktop-archives DIR`. The CLI checks each archive's SHA-256 and package
+version and stages the four bridges, both MSVC import libraries and the
+per-target license notices. The host supplies libmpv.
+
+Enable trusted publishing for `vesper_player_desktop` and set the GitHub
+repository variable `VESPER_FLUTTER_PUBLISH_DESKTOP=true`. After publication,
+four native runners build a fresh Release app with dependencies from pub.dev,
+compare its bundled bridge to the hosted package and verify windowed playback,
+the first video texture and session audio state. For an existing release,
+dispatch **Flutter desktop SDK archives** with its `hosted_version` input or
+run `scripts/flutter/verify-texture-consumer.py --hosted VERSION --play`
+on a matching host (use `xvfb-run -a python3` on headless Linux).
 
 Release workflows do not hardcode product versions. They derive the numeric
 product version and full publication version from the pushed tag, apply them to
