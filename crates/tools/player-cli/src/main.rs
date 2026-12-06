@@ -896,7 +896,7 @@ struct FlutterPubArgs {
         value_name = "BOOL"
     )]
     include_optional_plugins: Option<bool>,
-    /// Includes the opt-in macOS package with its staged universal SwiftPM bridge.
+    /// Includes the opt-in macOS package with its staged arm64 SwiftPM bridge.
     #[arg(long)]
     include_macos: bool,
 }

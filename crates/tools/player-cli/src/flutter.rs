@@ -2140,7 +2140,7 @@ pub fn selected_packages(include_optional: bool, include_macos: bool) -> Vec<&'s
     packages
 }
 
-/// The universal build and host-only build have different XCFramework slice identifiers.
+/// A release contains one thin arm64 Mach-O and its public framework interface.
 fn verify_macos_bridge(package: &Path) -> Result<(), FlutterError> {
     let path = package.join(MACOS_BRIDGE_ZIP);
     let file = File::open(&path).map_err(|err| {
@@ -2151,18 +2151,33 @@ fn verify_macos_bridge(package: &Path) -> Result<(), FlutterError> {
     })?;
     let mut archive = zip::ZipArchive::new(file)
         .map_err(|err| FlutterError::conformance(format!("Invalid macOS bridge archive: {err}")))?;
-    let prefix = "VesperDesktop.xcframework/macos-arm64_x86_64/VesperDesktop.framework/Versions/A";
-    for entry in [
-        "VesperDesktop",
-        "Headers/VesperDesktop.h",
-        "Modules/module.modulemap",
-    ] {
+    let prefix = "VesperDesktop.xcframework/macos-arm64/VesperDesktop.framework/Versions/A";
+    if archive.file_names().any(|name| {
+        name.strip_prefix("VesperDesktop.xcframework/macos-")
+            .is_some_and(|rest| !rest.starts_with("arm64/"))
+    }) {
+        return Err(FlutterError::conformance(
+            "Unexpected macOS bridge architecture",
+        ));
+    }
+    let mut header = [0; 8];
+    if !archive
+        .by_name(&format!("{prefix}/VesperDesktop"))
+        .is_ok_and(|mut file| {
+            file.read_exact(&mut header).is_ok() && header == [0xcf, 0xfa, 0xed, 0xfe, 12, 0, 0, 1]
+        })
+    {
+        return Err(FlutterError::conformance(
+            "Expected a thin arm64 macOS bridge",
+        ));
+    }
+    for entry in ["Headers/VesperDesktop.h", "Modules/module.modulemap"] {
         if !archive
             .by_name(&format!("{prefix}/{entry}"))
             .is_ok_and(|f| f.is_file() && f.size() > 0)
         {
             return Err(FlutterError::conformance(format!(
-                "Missing universal macOS bridge entry {entry}. Run scripts/flutter/build-macos-bridge.sh without --host-only."
+                "Missing arm64 macOS bridge entry {entry}. Run scripts/flutter/build-macos-bridge.sh."
             )));
         }
     }

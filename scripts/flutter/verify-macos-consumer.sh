@@ -49,6 +49,7 @@ ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x180:r
 ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i sine=frequency=330:sample_rate=48000:duration=10 \
   -c:a aac -frag_duration 1000000 -movflags +dash+global_sidx "$consumer/assets/dash-audio.m4a"
 cd "$consumer"
+printf '\nEXCLUDED_ARCHS[sdk=macosx*] = x86_64\n' >> macos/Runner/Configs/AppInfo.xcconfig
 # Keep native-window OCR in the consumer fixture, outside the distributed plugin.
 python3 - "$root/fixtures/plugins/flutter-macos-pub-consumer/WindowSubtitles.swift" <<'PY'
 from pathlib import Path
@@ -141,13 +142,16 @@ if [[ -n ${stage:-} ]]; then
 fi
 archive="$plugin/macos/vesper_player_macos/VesperDesktop.xcframework.zip"
 ditto -x -k "$archive" "$work/archive"
-framework="$work/archive/VesperDesktop.xcframework/macos-arm64_x86_64/VesperDesktop.framework"
+frameworks=("$work/archive/VesperDesktop.xcframework"/macos-*/VesperDesktop.framework)
+[[ ${#frameworks[@]} == 1 ]]
+framework="${frameworks[0]}"
 binary="$framework/VesperDesktop"
+[[ $(lipo -archs "$embedded") == arm64 ]]
+if [[ -n ${stage:-} || $version != 0.14.0 ]]; then
+  [[ $(lipo -archs "$binary") == arm64 ]]
+fi
 bundle_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$framework/Resources/Info.plist")"
 [[ $bundle_version == "${version%%[-+]*}" ]]
-for arch in arm64 x86_64; do
-  lipo "$binary" -verify_arch "$arch"
-done
 for arch in $(lipo -archs "$embedded"); do
   expected="$(dwarfdump --uuid --arch "$arch" "$binary" | awk '{print $2}')"
   actual="$(dwarfdump --uuid --arch "$arch" "$embedded" | awk '{print $2}')"

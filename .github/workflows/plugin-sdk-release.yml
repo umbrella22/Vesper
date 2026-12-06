@@ -178,12 +178,20 @@ jobs:
             target: x86_64-unknown-linux-gnu
             executable: vesper
             archive: tar.gz
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            executable: vesper
+            archive: tar.gz
           - runner: macos-15
             target: aarch64-apple-darwin
             executable: vesper
             archive: tar.gz
           - runner: windows-latest
             target: x86_64-pc-windows-msvc
+            executable: vesper.exe
+            archive: zip
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
             executable: vesper.exe
             archive: zip
     runs-on: ${{ matrix.runner }}
@@ -310,9 +318,13 @@ jobs:
           set -euo pipefail
           cd release-assets
           shopt -s nullglob
-          archives=( *.tar.gz *.zip )
-          if (( ${#archives[@]} != 3 )); then
-            echo "Expected three CLI archives, found ${#archives[@]}." >&2
+          archives=( vesper-v"${VERSION}"-{x86_64,aarch64}-unknown-linux-gnu.tar.gz
+                     vesper-v"${VERSION}"-aarch64-apple-darwin.tar.gz
+                     vesper-v"${VERSION}"-{x86_64,aarch64}-pc-windows-msvc.zip )
+          for archive in "${archives[@]}"; do test -s "$archive"; done
+          all_archives=( *.tar.gz *.zip )
+          if (( ${#all_archives[@]} != 5 )); then
+            echo "Expected five CLI archives, found ${#all_archives[@]}." >&2
             exit 1
           fi
           LC_ALL=C sha256sum "${archives[@]}" | LC_ALL=C sort -k2 > SHA256SUMS.txt
@@ -327,7 +339,7 @@ jobs:
 
           Native author projects depend on the \`vesper-player-plugin\` package while retaining the \`player_plugin\` Rust import name.
 
-          This release also publishes the ABI, macro, loader, and process-supervision support crates at the same version. Prebuilt \`vesper\` CLI archives for Linux x86_64, Apple Silicon macOS, and Windows x86_64 are attached with \`SHA256SUMS.txt\`.
+          This release also publishes the ABI, macro, loader, and process-supervision support crates at the same version. Prebuilt \`vesper\` CLI archives for Linux and Windows (x86_64 and arm64), and Apple Silicon macOS are attached with \`SHA256SUMS.txt\`.
 
           Release tag: \`${RELEASE_TAG}\` at \`${TAG_COMMIT}\`.
           CLI and registry artifacts were built from \`${SOURCE_COMMIT}\`.
@@ -356,8 +368,8 @@ jobs:
 
           shopt -s nullglob
           assets=( release-assets/*.tar.gz release-assets/*.zip release-assets/SHA256SUMS.txt )
-          if (( ${#assets[@]} != 4 )); then
-            echo "Expected three archives and one checksum manifest." >&2
+          if (( ${#assets[@]} != 6 )); then
+            echo "Expected five archives and one checksum manifest." >&2
             exit 1
           fi
           printf '%s\n' "${assets[@]##*/}" | LC_ALL=C sort > "$expected_assets"

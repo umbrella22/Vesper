@@ -12,3 +12,6 @@ PRODUCT_BUNDLE_IDENTIFIER = io.github.umbrella22.vesper.example.flutterHost
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 io.github.umbrella22.vesper.example. All rights reserved.
+
+// The desktop SDK ships an Apple Silicon bridge.
+EXCLUDED_ARCHS[sdk=macosx*] = x86_64

@@ -2,14 +2,17 @@
 
 import argparse
 import json
+import os
+import platform as host_platform
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 
-def verify(work, platform, play):
+def verify(work, platform, play, archive=None):
     root = Path(__file__).resolve().parents[2]
     flutter = shutil.which("flutter")
     if flutter is None:
@@ -19,11 +22,18 @@ def verify(work, platform, play):
                     str(host)], check=True)
     spec = host / "pubspec.yaml"
     text = spec.read_text(encoding="utf-8")
+    texture = root / "lib/flutter/vesper_player_desktop"
+    if archive:
+        with ZipFile(archive) as adapter:
+            adapter.extractall(work)
+        texture = work / "vesper_player_desktop"
+        if os.environ.get("VESPER_DESKTOP_LIBRARY"):
+            raise SystemExit("An archive consumer must load the SDK included in the ZIP")
     dependencies = []
     overrides = []
     for package in ("vesper_player", "vesper_player_desktop", "vesper_player_android",
                     "vesper_player_ios", "vesper_player_platform_interface"):
-        path = (root / "lib/flutter" / package).as_posix()
+        path = (texture if package == "vesper_player_desktop" else root / "lib/flutter" / package).as_posix()
         entry = f"  {package}:\n    path: {json.dumps(path)}\n"
         (dependencies if package in ("vesper_player", "vesper_player_desktop")
          else overrides).append(entry)
@@ -46,6 +56,12 @@ def verify(work, platform, play):
         runtime = binary.parent / "vesper_desktop.dll"
     if not runtime.is_file():
         raise SystemExit(f"Missing bundled runtime: {runtime}")
+    if archive:
+        machine = host_platform.machine().lower()
+        arch = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64", "arm64": "arm64"}[machine]
+        packaged = texture / "native/prebuilt" / f"{platform}-{arch}" / runtime.name
+        if packaged.read_bytes() != runtime.read_bytes():
+            raise SystemExit("The installed Flutter runtime differs from the release archive")
     print(f"Release host includes {runtime.name}", flush=True)
     if play:
         subprocess.run([str(binary)], cwd=binary.parent, timeout=65, check=True)
@@ -55,9 +71,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--play", action="store_true",
                         help="Open an ordinary window and verify libmpv playback and audio state.")
+    parser.add_argument("--archive", type=Path, help="Verify a standalone prebuilt adapter ZIP.")
     args = parser.parse_args()
     platform = {"win32": "windows", "linux": "linux"}.get(sys.platform)
     if platform is None:
         parser.error("Run on Linux or Windows.")
     with TemporaryDirectory(prefix="vesper-texture-") as temporary:
-        verify(Path(temporary), platform, args.play)
+        verify(Path(temporary), platform, args.play, args.archive)

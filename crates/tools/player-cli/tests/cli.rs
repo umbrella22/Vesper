@@ -14902,7 +14902,7 @@ fn flutter_stage_pub_rewrites_release_metadata_and_excludes_local_artifacts() {
 
 #[cfg(unix)]
 #[test]
-fn flutter_stage_pub_keeps_macos_opt_in_and_rejects_a_host_only_bridge() {
+fn flutter_stage_pub_keeps_macos_opt_in_and_checks_release_architecture() {
     let directory = flutter_fixture(true);
     let root = flutter_fixture_root(&directory);
     prepare_flutter_pub_fixture(&root);
@@ -14949,20 +14949,34 @@ fn flutter_stage_pub_keeps_macos_opt_in_and_rejects_a_host_only_bridge() {
     assert!(String::from_utf8_lossy(&missing.stderr).contains("Missing macOS bridge"));
     assert!(!missing.status.success());
 
-    write_test_zip(
-        &package.join("macos/vesper_player_macos/VesperDesktop.xcframework.zip"),
-        &[(
-            "VesperDesktop.xcframework/macos-arm64/VesperDesktop.framework/Versions/A/VesperDesktop",
-            b"host-only",
-        )],
-    );
-    let single_arch = run(&["--include-macos"]);
-    assert!(!single_arch.status.success());
-    assert!(
-        String::from_utf8_lossy(&single_arch.stderr).contains("Missing universal macOS bridge")
-    );
+    let archive = package.join("macos/vesper_player_macos/VesperDesktop.xcframework.zip");
+    let prefix = "VesperDesktop.xcframework/macos-arm64/VesperDesktop.framework/Versions/A";
+    let binary = format!("{prefix}/VesperDesktop");
+    let header = format!("{prefix}/Headers/VesperDesktop.h");
+    let module = format!("{prefix}/Modules/module.modulemap");
+    let arm64 = [0xcf, 0xfa, 0xed, 0xfe, 12, 0, 0, 1];
+    for invalid in [&b"host-only"[..], &[0xcf, 0xfa, 0xed, 0xfe, 7, 0, 0, 1]] {
+        write_test_zip(&archive, &[(&binary, invalid)]);
+        let result = run(&["--include-macos"]);
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("Expected a thin arm64"));
+    }
     assert!(stage.join("vesper_player/pubspec.yaml").is_file());
     assert!(!stage.join("vesper_player_macos").exists());
+    write_test_zip(
+        &archive,
+        &[
+            (&binary, &arm64),
+            (&header, b"header"),
+            (&module, b"module"),
+        ],
+    );
+    let arm = run(&["--include-macos"]);
+    assert!(
+        arm.status.success(),
+        "{}",
+        String::from_utf8_lossy(&arm.stderr)
+    );
 }
 
 #[test]
