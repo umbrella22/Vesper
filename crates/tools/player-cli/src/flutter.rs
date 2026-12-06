@@ -12,6 +12,8 @@ use serde::Deserialize;
 
 use crate::external_process::{self, ExternalProcessErrorKind};
 
+mod desktop_archives;
+
 const CORE_PACKAGES: [&str; 6] = [
     "vesper_player_platform_interface",
     "vesper_player_android",
@@ -24,6 +26,7 @@ const OPTIONAL_PACKAGES: [&str; 2] = [
     "vesper_player_source_normalizer_ffmpeg",
     "vesper_player_remux_ffmpeg",
 ];
+const DESKTOP_PACKAGE: &str = "vesper_player_desktop";
 const MACOS_PACKAGE: &str = "vesper_player_macos";
 const MACOS_BRIDGE_ZIP: &str = "macos/vesper_player_macos/VesperDesktop.xcframework.zip";
 const MAX_LOCAL_OVERRIDES_FILE_BYTES: u64 = 1024 * 1024;
@@ -287,19 +290,18 @@ pub fn write_local_overrides(
             root.display()
         ))
     })?;
-    let mut packages = selected_packages(
-        include_optional,
+    let exists = |name: &str| {
         canonical_root
-            .join("lib/flutter/vesper_player_macos/pubspec.yaml")
-            .is_file(),
+            .join("lib/flutter")
+            .join(name)
+            .join("pubspec.yaml")
+            .is_file()
+    };
+    let packages = selected_packages(
+        include_optional,
+        exists(MACOS_PACKAGE),
+        exists(DESKTOP_PACKAGE),
     );
-    // The Linux/Windows source package participates in local resolution only.
-    if canonical_root
-        .join("lib/flutter/vesper_player_desktop/pubspec.yaml")
-        .is_file()
-    {
-        packages.push("vesper_player_desktop");
-    }
     let mut planned = Vec::with_capacity(packages.len() + 1);
 
     for package in &packages {
@@ -345,9 +347,10 @@ pub fn stage_pub_packages(
     root: &Path,
     output_directory: Option<&Path>,
     requested_version: Option<&str>,
-    packages: &[&'static str],
+    selection: &PubSelection<'_>,
     output: &mut dyn Write,
 ) -> Result<(), FlutterError> {
+    let packages = selection.packages.as_slice();
     let canonical_root = root.canonicalize().map_err(|error| {
         FlutterError::storage(format!(
             "failed to resolve repository root '{}': {error}",
@@ -443,6 +446,11 @@ pub fn stage_pub_packages(
         if plan.package == MACOS_PACKAGE {
             verify_macos_bridge(&destination)?;
         }
+        if plan.package == DESKTOP_PACKAGE
+            && let Some(archives) = selection.desktop_archives
+        {
+            desktop_archives::stage(archives, &destination, &version, &mut copy_budget)?;
+        }
     }
 
     promote_flutter_stage(staging, &target)?;
@@ -465,10 +473,11 @@ pub fn dry_run_pub_packages(
     root: &Path,
     output_directory: Option<&Path>,
     requested_version: Option<&str>,
-    packages: &[&'static str],
+    selection: &PubSelection<'_>,
     output: &mut dyn Write,
 ) -> Result<(), FlutterError> {
-    stage_pub_packages(root, output_directory, requested_version, packages, output)?;
+    let packages = selection.packages.as_slice();
+    stage_pub_packages(root, output_directory, requested_version, selection, output)?;
     let staged = resolved_stage_after_staging(root, output_directory)?;
     let execution = prepare_pub_execution_stage(root, &staged, packages)?;
     let stage = &execution.path;
@@ -499,10 +508,11 @@ pub fn publish_pub_packages(
     root: &Path,
     output_directory: Option<&Path>,
     requested_version: Option<&str>,
-    packages: &[&'static str],
+    selection: &PubSelection<'_>,
     output: &mut dyn Write,
     diagnostics: &mut dyn Write,
 ) -> Result<(), FlutterError> {
+    let packages = selection.packages.as_slice();
     let canonical_root = root.canonicalize().map_err(|error| {
         FlutterError::storage(format!(
             "failed to resolve repository root '{}': {error}",
@@ -510,7 +520,7 @@ pub fn publish_pub_packages(
         ))
     })?;
     let version = resolve_flutter_package_version(&canonical_root, requested_version)?;
-    stage_pub_packages(root, output_directory, requested_version, packages, output)?;
+    stage_pub_packages(root, output_directory, requested_version, selection, output)?;
     let staged = resolved_stage_after_staging(root, output_directory)?;
     let execution = prepare_pub_execution_stage(root, &staged, packages)?;
     let stage = &execution.path;
@@ -1607,6 +1617,16 @@ fn rewrite_staged_version_line(
 }
 
 fn read_bounded_utf8_file(path: &Path, maximum: u64, label: &str) -> Result<String, FlutterError> {
+    let bytes = read_bounded_bytes(path, maximum, label)?;
+    String::from_utf8(bytes).map_err(|error| {
+        FlutterError::compatibility(format!(
+            "{label} '{}' is not UTF-8: {error}",
+            path.display()
+        ))
+    })
+}
+
+fn read_bounded_bytes(path: &Path, maximum: u64, label: &str) -> Result<Vec<u8>, FlutterError> {
     let metadata = fs::symlink_metadata(path).map_err(|error| {
         FlutterError::storage(format!(
             "failed to inspect {label} '{}': {error}",
@@ -1647,12 +1667,7 @@ fn read_bounded_utf8_file(path: &Path, maximum: u64, label: &str) -> Result<Stri
             path.display()
         )));
     }
-    String::from_utf8(bytes).map_err(|error| {
-        FlutterError::compatibility(format!(
-            "{label} '{}' is not UTF-8: {error}",
-            path.display()
-        ))
-    })
+    Ok(bytes)
 }
 
 struct FlutterStageTarget {
@@ -2129,10 +2144,39 @@ fn promote_flutter_stage_with_hook(
     })
 }
 
-pub fn selected_packages(include_optional: bool, include_macos: bool) -> Vec<&'static str> {
+pub struct PubSelection<'a> {
+    packages: Vec<&'static str>,
+    desktop_archives: Option<&'a Path>,
+}
+
+impl<'a> PubSelection<'a> {
+    pub fn new(
+        include_optional: bool,
+        include_macos: bool,
+        desktop_archives: Option<&'a Path>,
+    ) -> Self {
+        Self {
+            packages: selected_packages(
+                include_optional,
+                include_macos,
+                desktop_archives.is_some(),
+            ),
+            desktop_archives,
+        }
+    }
+}
+
+fn selected_packages(
+    include_optional: bool,
+    include_macos: bool,
+    include_desktop: bool,
+) -> Vec<&'static str> {
     let mut packages = CORE_PACKAGES.to_vec();
     if include_macos {
         packages.push(MACOS_PACKAGE);
+    }
+    if include_desktop {
+        packages.push(DESKTOP_PACKAGE);
     }
     if include_optional {
         packages.extend(OPTIONAL_PACKAGES);

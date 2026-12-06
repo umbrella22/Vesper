@@ -14979,6 +14979,117 @@ fn flutter_stage_pub_keeps_macos_opt_in_and_checks_release_architecture() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn flutter_stage_pub_combines_verified_desktop_archives_and_preserves_previous_stage() {
+    use sha2::{Digest, Sha256};
+
+    let directory = flutter_fixture(true);
+    let root = flutter_fixture_root(&directory);
+    prepare_flutter_pub_fixture(&root);
+    let desktop = "vesper_player_desktop";
+    let spec = format!("name: {desktop}\nversion: 0.4.0\npublish_to: none\n");
+    let source = root.join("lib/flutter").join(desktop);
+    fs::create_dir(&source).unwrap();
+    fs::write(source.join("pubspec.yaml"), &spec).unwrap();
+    let assets = directory.path().join("assets");
+    let stage = directory.path().join("stage");
+    let mut manifest = String::new();
+    for target in ["linux-x64", "linux-arm64", "windows-x64", "windows-arm64"] {
+        let prefix = format!("{desktop}/native/prebuilt/{target}");
+        let bridge = if target.starts_with("linux") {
+            "libvesper_desktop.so"
+        } else {
+            "vesper_desktop.dll"
+        };
+        let native = format!("{prefix}/{bridge}");
+        let import = format!("{native}.lib");
+        let mut entries = vec![
+            ("vesper_player_desktop/pubspec.yaml", spec.as_bytes()),
+            ("vesper_player_desktop/notices/NOTICE", b"common"),
+            (
+                "vesper_player_desktop/notices/THIRD_PARTY_NOTICES.md",
+                b"third-party",
+            ),
+            (
+                "vesper_player_desktop/notices/HTTP-LICENSES.txt",
+                target.as_bytes(),
+            ),
+            (native.as_str(), target.as_bytes()),
+        ];
+        if target.starts_with("windows") {
+            entries.push((import.as_str(), b"import library"));
+        }
+        let file = format!("vesper-flutter-{target}.zip");
+        write_test_zip(&assets.join(&file), &entries);
+        let digest = hex::encode(Sha256::digest(fs::read(assets.join(&file)).unwrap()));
+        manifest.push_str(&format!("{digest}  {file}\n"));
+    }
+    let sums = assets.join("SHA256SUMS.txt");
+    fs::write(&sums, &manifest).unwrap();
+    let run = |version| {
+        Command::new(env!("CARGO_BIN_EXE_vesper"))
+            .args(["flutter", "stage-pub", "--root"])
+            .arg(&root)
+            .arg(&stage)
+            .arg(version)
+            .arg("--desktop-archives")
+            .arg(&assets)
+            .output()
+            .unwrap()
+    };
+    let result = run("0.4.0");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let package = stage.join(desktop);
+    for arch in ["x64", "arm64"] {
+        for (os, bridge) in [
+            ("linux", "libvesper_desktop.so"),
+            ("windows", "vesper_desktop.dll"),
+        ] {
+            let target = format!("{os}-{arch}");
+            assert_eq!(
+                fs::read(package.join(format!("native/prebuilt/{target}/{bridge}"))).unwrap(),
+                target.as_bytes()
+            );
+            assert_eq!(
+                fs::read(package.join(format!("notices/{target}/HTTP-LICENSES.txt"))).unwrap(),
+                target.as_bytes()
+            );
+        }
+        assert_eq!(
+            fs::read(package.join(format!(
+                "native/prebuilt/windows-{arch}/vesper_desktop.dll.lib"
+            )))
+            .unwrap(),
+            b"import library"
+        );
+    }
+    assert!(
+        String::from_utf8_lossy(&run("0.4.1").stderr)
+            .contains("Expected vesper_player_desktop 0.4.1")
+    );
+    fs::write(
+        &sums,
+        manifest.lines().skip(1).collect::<Vec<_>>().join("\n"),
+    )
+    .unwrap();
+    let missing = run("0.4.0");
+    assert!(!missing.status.success());
+    assert!(
+        String::from_utf8_lossy(&missing.stderr)
+            .contains("SHA-256 for vesper-flutter-linux-x64.zip")
+    );
+    assert!(
+        package
+            .join("native/prebuilt/linux-x64/libvesper_desktop.so")
+            .is_file()
+    );
+}
+
 #[test]
 fn flutter_stage_pub_preflight_failure_preserves_existing_output() {
     let directory = flutter_fixture(true);

@@ -2,8 +2,17 @@ name: Flutter desktop SDK archives
 
 on:
   workflow_dispatch:
+    inputs:
+      hosted_version:
+        description: Test this published pub.dev version (leave empty to build SDK archives).
+        type: string
+        default: ""
   workflow_call:
     inputs:
+      hosted_version:
+        description: Test the published pub.dev version on all four native runners.
+        type: string
+        default: ""
       source_ref:
         type: string
         default: ""
@@ -38,6 +47,9 @@ jobs:
             mpv: mingw-w64-clang-aarch64-mpv
             msystem: CLANGARM64
     runs-on: ${{ matrix.runner }}
+    env:
+      HOSTED_VERSION: ${{ inputs.hosted_version }}
+      PACKAGE: ${{ matrix.package }}
     steps:
       - name: Preserve repository line endings for tagged metadata
         if: runner.os == 'Windows'
@@ -47,10 +59,11 @@ jobs:
           fetch-depth: 0
           ref: ${{ inputs.source_ref || github.sha }}
       - uses: ./.github/actions/setup-rust
+        if: inputs.hosted_version == ''
         with:
           targets: ${{ matrix.target }}
       - name: Use a short native object directory on Windows
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && inputs.hosted_version == ''
         shell: pwsh
         run: '"CARGO_TARGET_DIR=$env:RUNNER_TEMP\vb" >> $env:GITHUB_ENV'
       - name: Prepare tagged package metadata
@@ -66,10 +79,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libmpv2 xvfb xauth
       - name: Build and package the target bridge
+        if: inputs.hosted_version == ''
         shell: bash
         env:
           TRIPLE: ${{ matrix.target }}
-          PACKAGE: ${{ matrix.package }}
         run: |
           cargo build --locked --release -p player-ffi-desktop --target "$TRIPLE"
           python scripts/flutter/package-texture-bridge.py "$PACKAGE" "${CARGO_TARGET_DIR:-target}" dist/desktop
@@ -114,17 +127,21 @@ jobs:
       - name: Play through the packaged adapter on Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        env:
-          PACKAGE: ${{ matrix.package }}
         run: |
           $env:PATH += ";$env:VESPER_TEST_MPV_BIN"
-          python scripts/flutter/verify-texture-consumer.py --play --archive "dist/desktop/vesper-flutter-$env:PACKAGE.zip"
+          if ($env:HOSTED_VERSION) {
+            python scripts/flutter/verify-texture-consumer.py --play --hosted $env:HOSTED_VERSION
+          } else {
+            python scripts/flutter/verify-texture-consumer.py --play --archive "dist/desktop/vesper-flutter-$env:PACKAGE.zip"
+          }
       - name: Play through the packaged adapter on Linux
         if: runner.os == 'Linux'
-        env:
-          PACKAGE: ${{ matrix.package }}
-        run: xvfb-run -a python3 scripts/flutter/verify-texture-consumer.py --play --archive "dist/desktop/vesper-flutter-$PACKAGE.zip"
+        run: |
+          source=(--archive "dist/desktop/vesper-flutter-$PACKAGE.zip")
+          if [[ -n "$HOSTED_VERSION" ]]; then source=(--hosted "$HOSTED_VERSION"); fi
+          xvfb-run -a python3 scripts/flutter/verify-texture-consumer.py --play "${source[@]}"
       - uses: actions/upload-artifact@v7
+        if: inputs.hosted_version == ''
         with:
           name: VesperPlayerKit-flutter-${{ matrix.package }}
           path: dist/desktop/vesper-flutter-${{ matrix.package }}.zip

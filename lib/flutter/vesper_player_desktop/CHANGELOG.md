@@ -4,7 +4,8 @@
 
 ## 0.15.0 - 2026-12-06
 
-- Distribute prebuilt Linux and Windows adapters on x64 and arm64 through GitHub Releases.
+- Publish the Linux and Windows x64 and arm64 bridges together on pub.dev.
+  GitHub Releases also provides an adapter ZIP for each target.
 
 ## 0.14.0 - 2026-12-06
 

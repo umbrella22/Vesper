@@ -296,7 +296,7 @@ Flutter 是 federated plugin family：
 
 Flutter 主包默认注册 Android 和 iOS。桌面宿主显式依赖对应插件，并提供 libmpv。
 macOS 从 pub.dev 获取预览包，包内包含 Apple Silicon arm64 SwiftPM 桥接库。Linux 和 Windows
-可从 GitHub Releases 下载 x64 或 arm64 的 Flutter SDK ZIP，也可以从同版本的 Git 标签构建。三个桌面平台的依赖写法见
+共用 pub.dev 上的 `vesper_player_desktop`，构建时会自动选择包内的 x64 或 arm64 桥接库。GitHub Releases 也提供分架构的 ZIP。三个桌面平台的依赖写法见
 [桌面安装示例](lib/flutter/vesper_player/README.md#desktop-playback)。Flutter Web 和 Flutter 鸿蒙尚无播放适配器。各项能力见
 [Flutter 平台对照表](lib/flutter/vesper_player/README.md#platform-support)。
 
