@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.15.0 - 2026-12-06
+
+- Add release installation paths for Apple Silicon and x64/arm64 Linux and Windows.
+
 ## 0.14.0 - 2026-12-06
 
 - Add capability-gated session volume and mute controls and first-frame

@@ -1,6 +1,6 @@
 name: vesper_player_desktop
 description: Experimental Flutter Linux and Windows libmpv player with a native video texture.
-version: 0.14.0
+version: 0.15.0
 publish_to: none
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -8,7 +8,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  vesper_player_platform_interface: ^0.14.0
+  vesper_player_platform_interface: ^0.15.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

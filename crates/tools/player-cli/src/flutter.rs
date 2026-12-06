@@ -2152,13 +2152,16 @@ fn verify_macos_bridge(package: &Path) -> Result<(), FlutterError> {
     let mut archive = zip::ZipArchive::new(file)
         .map_err(|err| FlutterError::conformance(format!("Invalid macOS bridge archive: {err}")))?;
     let prefix = "VesperDesktop.xcframework/macos-arm64/VesperDesktop.framework/Versions/A";
-    if archive.file_names().any(|name| {
-        name.strip_prefix("VesperDesktop.xcframework/macos-")
+    for name in archive.file_names() {
+        let name = name.map_err(|err| FlutterError::conformance(err.to_string()))?;
+        if name
+            .strip_prefix("VesperDesktop.xcframework/macos-")
             .is_some_and(|rest| !rest.starts_with("arm64/"))
-    }) {
-        return Err(FlutterError::conformance(
-            "Unexpected macOS bridge architecture",
-        ));
+        {
+            return Err(FlutterError::conformance(
+                "Unexpected macOS bridge architecture",
+            ));
+        }
     }
     let mut header = [0; 8];
     if !archive

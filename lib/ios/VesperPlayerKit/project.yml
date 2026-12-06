@@ -136,8 +136,8 @@ targets:
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: "$(PRODUCT_NAME)"
         CFBundlePackageType: FMWK
-        CFBundleShortVersionString: "0.14.0"
-        CFBundleVersion: "1400"
+        CFBundleShortVersionString: "0.15.0"
+        CFBundleVersion: "1500"
     scheme:
       testTargets:
         - VesperPlayerKitTests

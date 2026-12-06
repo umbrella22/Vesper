@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.15.0 - 2026-12-06
+
+<!-- release-notes:en -->
+
+- Distribute Flutter SDK ZIPs with prebuilt bridges for Linux and Windows on x64 and ARM64. Windows includes the MSVC import library. The host supplies libmpv.
+- The Flutter macOS bridge now targets Apple Silicon (arm64). Intel Mac consumers can stay on the 0.14.x line.
+- Add ARM64 Linux and Windows CLI archives to the Plugin SDK release.
+
+<!-- release-notes:zh-CN -->
+
+- GitHub Release 新增 Linux、Windows 的 x64 和 ARM64 Flutter SDK ZIP，内含原生桥接库，Windows 附 MSVC 导入库。宿主提供 libmpv。
+- Flutter macOS 桥接库从本版起面向 Apple Silicon（arm64），Intel Mac 可继续使用 0.14.x。
+- Plugin SDK 新增 Linux 和 Windows ARM64 CLI 下载包。
+
 ## 0.14.0 - 2026-12-06
 
 <!-- release-notes:en -->

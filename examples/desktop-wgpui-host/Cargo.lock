@@ -4002,7 +4002,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "player-dash-hls-bridge"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "player-hls-playlist",
  "player-model",
@@ -4015,7 +4015,7 @@ dependencies = [
 
 [[package]]
 name = "player-download"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "player-dash-hls-bridge",
  "player-model",
@@ -4025,11 +4025,11 @@ dependencies = [
 
 [[package]]
 name = "player-hls-playlist"
-version = "0.14.0"
+version = "0.15.0"
 
 [[package]]
 name = "player-host-desktop"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "anyhow",
  "bytes",
@@ -4047,7 +4047,7 @@ dependencies = [
 
 [[package]]
 name = "player-model"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "serde",
  "url",
@@ -4055,7 +4055,7 @@ dependencies = [
 
 [[package]]
 name = "player-playlist"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "player-download",
  "player-model",
@@ -4064,7 +4064,7 @@ dependencies = [
 
 [[package]]
 name = "player-preload"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "player-download",
  "player-model",
@@ -4073,7 +4073,7 @@ dependencies = [
 
 [[package]]
 name = "player-render-wgpu"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -4083,7 +4083,7 @@ dependencies = [
 
 [[package]]
 name = "player-runtime"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "player-download",
  "player-model",
@@ -6188,7 +6188,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vesper-player-plugin"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "hex",
  "semver",
@@ -6204,11 +6204,11 @@ dependencies = [
 
 [[package]]
 name = "vesper-player-plugin-abi"
-version = "0.14.0"
+version = "0.15.0"
 
 [[package]]
 name = "vesper-player-plugin-macros"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "proc-macro2",
  "quote",

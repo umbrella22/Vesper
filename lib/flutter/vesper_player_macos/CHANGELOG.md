@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.15.0 - 2026-12-06
+
+- Ship the SwiftPM bridge for Apple Silicon (arm64).
+
 ## 0.14.0 - 2026-12-06
 
 - Add an opt-in macOS implementation for local and clear HTTP(S) video with an

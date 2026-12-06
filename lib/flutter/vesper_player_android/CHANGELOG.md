@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.0 - 2026-12-06
+
 ## 0.14.0 - 2026-12-06
 
 - Report playback stall policy and system playback support to shared controllers.

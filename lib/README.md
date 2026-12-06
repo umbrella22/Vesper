@@ -131,8 +131,8 @@ public models.
 | iOS | iOS 17+, Xcode 16+ | arm64 device and Apple Silicon Simulator |
 | HarmonyOS (native preview) | API 26+ | arm64 phones and tablets |
 | Flutter mobile | Dart 3.6+, Flutter 3.47.2+ | Android and iOS through the native host kits |
-| Flutter macOS preview | Flutter 3.47.2+, SwiftPM, macOS 12+ and compatible libmpv | Universal Vesper bridge (arm64 and x86_64). The app supplies libmpv for its target architectures. |
-| Flutter Linux / Windows source preview | Flutter 3.47.2+, the Rust desktop bridge and libmpv client API 2 | Native SDR texture. Linux loads the system libmpv. Windows loads the DLL next to the executable. |
+| Flutter macOS preview | Flutter 3.47.2+, SwiftPM, macOS 12+ and compatible libmpv | Apple Silicon arm64 bridge. The app supplies arm64 libmpv. |
+| Flutter Linux / Windows source preview | Flutter 3.47.2+, the Rust desktop bridge and libmpv client API 2 | Native SDR texture on x64 and arm64. Release ZIPs include the adapter and native bridge. The app supplies libmpv. |
 
 Older mobile OS versions, 32-bit Android, Intel Android ABIs, and Intel iOS
 Simulator are outside the current product boundary.

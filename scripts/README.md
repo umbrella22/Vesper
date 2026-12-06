@@ -173,9 +173,9 @@ its CI checks are green, create and push the annotated
 `plugin-sdk-v<version>` tag on that same commit. The dedicated workflow enters
 the protected `cargo.io` GitHub Environment, maps its `CARGOTOKEN` secret to
 Cargo's standard registry environment variable, and publishes the crates in
-dependency order. It also rebuilds the CLI on Linux x86_64, Apple Silicon
-macOS, and Windows x86_64. The independent GitHub Release is published with
-`SHA256SUMS.txt` only after both crates.io publication and all three CLI builds
+dependency order. It also rebuilds the CLI on Linux and Windows (x64 and arm64) and Apple Silicon
+macOS. The independent GitHub Release is published with
+`SHA256SUMS.txt` only after both crates.io publication and all five CLI builds
 succeed.
 
 The publisher does not accept a token argument, skips versions already visible
@@ -330,14 +330,14 @@ SwiftPM products are available.
 The macOS preview has a separate opt-in path. On a Mac, build the bridge with
 `./scripts/flutter/build-macos-bridge.sh`, then pass `--include-macos` to
 `flutter stage-pub`, `flutter pub-dry-run` or `flutter pub-publish`.
-The pub package contains the universal Vesper XCFramework ZIP. The consuming
+The pub package contains the arm64 Vesper XCFramework ZIP. The consuming
 app supplies libmpv. Run `./scripts/flutter/verify-macos-consumer.sh STAGE`
 against a staged family to exercise playback and offline downloads in a new
 macOS application. The same script accepts `--hosted VERSION` after publication.
 
 For the first macOS publication, use a **new** release version shared by the
 controller, platform interface and adapter. Publish the matching mobile family
-first. Each product tag builds and tests the universal ZIP and uploads the
+first. Each product tag builds and tests the arm64 ZIP and uploads the
 `flutter-macos-preview-bridge` workflow artifact. Place the downloaded ZIP in
 `lib/flutter/vesper_player_macos/macos/vesper_player_macos/` in the matching
 release checkout. From that checkout, the package owner runs the same
@@ -348,7 +348,9 @@ The desktop job builds and tests on macOS, passes that exact ZIP to the Ubuntu
 publisher, and tests the hosted package on macOS. The mobile publication job
 runs independently.
 
-Linux and Windows consume `vesper_player_desktop` from the SDK checkout.
+Linux and Windows releases include one Flutter adapter ZIP per target
+architecture (x64 or arm64). Each ZIP includes the adapter source, notices and the
+matching compiled Rust bridge. The source package is also available from Git.
 `flutter local-overrides` resolves its platform interface locally. Pub staging
 excludes this source package. Its [integration guide](../lib/flutter/vesper_player_desktop/README.md)
 describes how CMake builds or links the Rust bridge and where to install libmpv.
