@@ -67,7 +67,7 @@ log; it does not read Logcat, native logs, or system diagnostic streams.
 
 The checked-in Android wrapper uses Gradle 9.3.1 for the minimum Flutter SDK,
 3.47.2. Android CI builds the arm64 release APK with that pair and with Flutter
-3.50.1 and Gradle 9.5.0. Both builds use AGP 9.1.1 and Kotlin 2.4.21.
+3.50.3 and Gradle 9.5.0. Both builds use AGP 9.1.1 and Kotlin 2.4.21.
 
 The Android and iOS example targets share the base application identifier
 `io.github.umbrella22.vesper.example.flutterhost`. Native Flutter channels use

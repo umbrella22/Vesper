@@ -397,14 +397,14 @@ jobs:
           cp examples/flutter-host/build/app/outputs/flutter-apk/app-release.apk
           "$RUNNER_TEMP/flutter-3.47.2-app-release.apk"
 
-      - name: Set up Flutter 3.50.1
+      - name: Set up Flutter 3.50.3
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.50.1"
+          flutter-version: "3.50.3"
           channel: stable
           cache: true
 
-      - name: Build Flutter Android host release with Flutter 3.50.1 and Gradle 9.5.0
+      - name: Build Flutter Android host release with Flutter 3.50.3 and Gradle 9.5.0
         working-directory: examples/flutter-host
         shell: bash
         run: |

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update Compose BOM to 2026.12.00, Gradle Wrapper to 9.9.4, and test dependency org.json:json to 20261213.
+
 ## 0.15.0 - 2026-12-06
 
 ## 0.14.0 - 2026-12-06

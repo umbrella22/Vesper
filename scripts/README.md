@@ -262,9 +262,9 @@ root does not contain shared Gradle state. An explicit non-empty
 `GRADLE_USER_HOME` override still takes precedence. Invoke Android commands
 through `./scripts/vesper`; no shell helper is required.
 
-The Android library and Compose host pin Gradle 9.9.3. The Flutter Android
+The Android library and Compose host pin Gradle 9.9.4. The Flutter Android
 host pins Gradle 9.3.1 for Flutter 3.47.2, including in release jobs. Flutter
-Android CI also builds the release APK with Flutter 3.50.1, setting the host
+Android CI also builds the release APK with Flutter 3.50.3, setting the host
 wrapper to Gradle 9.5.0 for that build. All three builds use AGP 9.1.1.
 
 ## GitHub Actions

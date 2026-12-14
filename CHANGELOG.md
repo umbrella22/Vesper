@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+<!-- release-notes:en -->
+
+- Fix three `serde_json` security advisories (`1.0.157`), replace yanked `serde` (`1.0.230`) and `owned_ttf_parser` (`0.25.3`), and refresh compatible Rust workspace dependencies.
+- Upgrade the desktop WGPU renderer and vendored WGPUI integration to `wgpu` 31.0.1.
+- Update Android builds to Gradle Wrapper 9.9.4, Compose BOM 2026.12.00, and `org.json:json` 20261213.
+- Update Flutter UI and external playback packages to `material_ui` `^1.13.0` and `cupertino_ui` `^1.1.8`, and test the newer Flutter CI leg against Flutter 3.50.3.
+
+<!-- release-notes:zh-CN -->
+
+- 修复 `serde_json` 的 3 个安全公告（升级至 `1.0.157`），替换已撤回的 `serde`（`1.0.230`）和 `owned_ttf_parser`（`0.25.3`），并更新兼容的 Rust 工作区依赖。
+- 将桌面 WGPU 渲染器与仓库内置 WGPUI 集成升级至 `wgpu` 31.0.1。
+- 将 Android 构建更新至 Gradle Wrapper 9.9.4、Compose BOM 2026.12.00 和 `org.json:json` 20261213。
+- 将 Flutter UI 与外部播放包更新至 `material_ui` `^1.13.0` 和 `cupertino_ui` `^1.1.8`，并将新版 Flutter CI 验证矩阵更新至 Flutter 3.50.3。
+
 ## 0.15.0 - 2026-12-06
 
 <!-- release-notes:en -->

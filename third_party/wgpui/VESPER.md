@@ -26,6 +26,11 @@ Cargo resolves the framework's remaining dependencies through Vesper's lockfile.
   for the target window. A submitted batch replaces its hover preview and
   restores pointer input after keyboard navigation.
 
+- Updated the `wgpu` dependency to `31.0.1` (`Cargo.toml`, `src/platform/atlas.rs`,
+  `src/platform/renderer.rs`, `src/platform/renderer/window_output.rs`, and
+  `src/platform/surface_registry.rs`) for `TextureDescriptor`,
+  `TextureViewDescriptor`, and `Queue::submit` compatibility.
+
 The patch touches `src/elements/wgpu_surface.rs`, `src/platform.rs`,
 `src/platform/{platform,renderer,window}.rs`, `src/window.rs` and the public
 exports in `src/wgpui.rs`. The output pass is in

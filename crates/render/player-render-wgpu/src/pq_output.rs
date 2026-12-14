@@ -43,6 +43,7 @@ impl PqOutput {
             format: wgpu::TextureFormat::Rgba16Float,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let scene = texture.create_view(&Default::default());
         let binding = device.create_bind_group(&wgpu::BindGroupDescriptor {

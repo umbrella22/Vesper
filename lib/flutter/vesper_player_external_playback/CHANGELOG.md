@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update material_ui to ^1.13.0.
+
 ## 0.15.0 - 2026-12-06
 
 ## 0.14.0 - 2026-12-06

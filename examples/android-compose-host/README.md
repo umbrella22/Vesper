@@ -158,11 +158,11 @@ GRADLE_USER_HOME=$PWD/.gradle/gradle-user-home ./gradlew \
 The project is pinned to:
 
 - Android Gradle Plugin `9.1.1`
-- Gradle Wrapper `9.9.3`
+- Gradle Wrapper `9.9.4`
 - Gradle runtime JDK `21`
 - Java / Kotlin bytecode target `17`
 - Kotlin `2.5.0` in the example host. The SDK builds its Android AARs with Kotlin `2.4.21`
-- Compose BOM `2026.09.00`
+- Compose BOM `2026.12.00`
 - Android compile SDK `37` (CI installs Build Tools `37.0.0`)
 - Android NDK `30.0.16248370`
 

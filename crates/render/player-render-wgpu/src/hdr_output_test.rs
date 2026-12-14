@@ -126,6 +126,7 @@ fn pq_video_reaches_the_composited_output_above_reference_white() -> Result<()> 
         format: config.format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
@@ -174,7 +175,7 @@ fn pq_video_reaches_the_composited_output_above_reference_white() -> Result<()> 
             let _ = tx.send(result);
         });
     device.poll(wgpu::PollType::Wait {
-        submission_index: Some(submission),
+        submission_index: submission,
         timeout: Some(Duration::from_secs(5)),
     })?;
     rx.recv_timeout(Duration::from_secs(1))

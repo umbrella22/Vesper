@@ -76,6 +76,7 @@ impl VideoRenderer {
                 label: Some("Vesper device"),
                 required_features: adapter.features() & wgpu::Features::TEXTURE_FORMAT_16BIT_NORM,
                 required_limits: wgpu::Limits::default(),
+                default_queue: wgpu::QueueDescriptor::default(),
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
                 trace: wgpu::Trace::Off,

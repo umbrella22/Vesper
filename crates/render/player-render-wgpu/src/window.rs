@@ -69,7 +69,7 @@ pub(crate) fn preferred_surface_format(
     formats
         .iter()
         .copied()
-        .find(wgpu::TextureFormat::is_srgb)
+        .find(wgpu::TextureFormat::has_srgb_suffix)
         .or_else(|| formats.first().copied())
 }
 

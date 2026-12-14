@@ -10,7 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.11.1
+  material_ui: ^1.13.0
   vesper_player: 0.15.0
 
 dev_dependencies:

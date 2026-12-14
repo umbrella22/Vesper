@@ -1398,7 +1398,7 @@ impl PendingFrameCapture {
     fn finish(
         self,
         device: &wgpu::Device,
-        submission_index: wgpu::SubmissionIndex,
+        submission_index: Option<wgpu::SubmissionIndex>,
         in_flight: Arc<std::sync::atomic::AtomicBool>,
     ) {
         let permit = CapturePermit(in_flight);
@@ -1457,7 +1457,7 @@ impl FrameCaptureReadback {
     fn read(
         self,
         device: &wgpu::Device,
-        submission_index: wgpu::SubmissionIndex,
+        submission_index: Option<wgpu::SubmissionIndex>,
     ) -> Result<FrameCapture, FrameCaptureError> {
         let slice = self.buffer.slice(..);
         let (mapped_sender, mapped_receiver) = std::sync::mpsc::channel();
@@ -1469,7 +1469,7 @@ impl FrameCaptureReadback {
 
         device
             .poll(wgpu::PollType::Wait {
-                submission_index: Some(submission_index),
+                submission_index,
                 timeout: Some(CAPTURE_POLL_TIMEOUT),
             })
             .map_err(FrameCaptureError::DevicePoll)?;
@@ -1621,7 +1621,7 @@ impl WgpuRenderer {
         let format = surface_capabilities
             .formats
             .iter()
-            .find(|f| !f.is_srgb())
+            .find(|f| !f.has_srgb_suffix())
             .copied()
             .unwrap_or(surface_capabilities.formats[0]);
 
@@ -1805,7 +1805,7 @@ impl WgpuRenderer {
                 }
             });
         self.context.device.poll(wgpu::PollType::Wait {
-            submission_index: Some(submission),
+            submission_index: submission,
             timeout: Some(std::time::Duration::from_secs(30)),
         })?;
         receiver.recv_timeout(std::time::Duration::from_secs(30))??;
@@ -2517,6 +2517,7 @@ impl WgpuRenderer {
                 format: self.surface_configuration.format,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             },
         ));
     }
@@ -2541,6 +2542,7 @@ impl WgpuRenderer {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                     | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
         self.path_intermediate_view =
             Some(texture.create_view(&wgpu::TextureViewDescriptor::default()));
@@ -2877,6 +2879,7 @@ mod offscreen_tests {
                 format: wgpu::TextureFormat::Rgba16Unorm,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
         }
         if device.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
@@ -2934,7 +2937,7 @@ mod offscreen_tests {
                     }
                 });
             device.poll(wgpu::PollType::Wait {
-                submission_index: Some(submission),
+                submission_index: submission,
                 timeout: Some(std::time::Duration::from_secs(5)),
             })?;
             receiver.recv_timeout(std::time::Duration::from_secs(5))??;

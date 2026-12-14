@@ -415,6 +415,7 @@ impl VideoPass {
                 format,
                 usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             let view = texture.create_view(&Default::default());
             let mut entries = vec![wgpu::BindGroupEntry {

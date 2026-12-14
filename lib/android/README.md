@@ -165,7 +165,7 @@ Android versions, without a separate product-direction change.
 
 ## Source Build Toolchain
 
-- Gradle Wrapper `9.9.3`
+- Gradle Wrapper `9.9.4`
 - Android Gradle Plugin `9.1.1`
 - Gradle runtime JDK `21`
 - Java / Kotlin bytecode target `17`
