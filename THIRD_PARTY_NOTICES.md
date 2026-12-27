@@ -148,6 +148,11 @@ which is excluded from the vendored sources and executable. Desktop CI artifacts
 include the framework license and both MIT notices.
 See [framework provenance and local modifications](third_party/wgpui/VESPER.md).
 
+The Linux desktop examples use [zbus 5.19.0](https://github.com/z-galaxy/zbus/)
+for D-Bus accessibility and file dialogs. The [local backport](third_party/zbus/VESPER.md)
+handles header extensions. Retain the [MIT license and copyright notice](third_party/zbus/LICENSE)
+with binaries that include this code.
+
 The original overlay's visual regression tests use skrifa 0.50.0 (MIT OR
 Apache-2.0) and ab_glyph_rasterizer 0.1.10 (Apache-2.0).
 
