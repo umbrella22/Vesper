@@ -117,6 +117,8 @@ jobs:
           msystem: ${{ matrix.msystem }}
           install: ${{ matrix.mpv }}
           update: true
+          # The CLANGARM64 runner can exit 127 in paccache after installing mpv.
+          cache: ${{ runner.arch != 'ARM64' }}
       - name: Expose the test-only libmpv and its dependencies
         if: runner.os == 'Windows'
         shell: msys2 {0}
