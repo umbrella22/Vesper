@@ -107,7 +107,7 @@ impl MobileSequenceBridgeSession {
             .iter()
             .map(|event| event_value(event, now))
             .collect::<Vec<_>>();
-        ok_envelope(json!({ "events": events }))
+        ok_envelope(json_object([("events", Value::Array(events))]))
     }
 
     /// Returns safe preload intents for host-registry execution.
@@ -118,7 +118,7 @@ impl MobileSequenceBridgeSession {
             .iter()
             .map(preload_intent_value)
             .collect::<Vec<_>>();
-        ok_envelope(json!({ "intents": intents }))
+        ok_envelope(json_object([("intents", Value::Array(intents))]))
     }
 
     fn try_execute_json(
@@ -597,23 +597,27 @@ fn items_response(
     })
 }
 
+// Move encoded fields directly into these small objects. Collecting a whole
+// map first allocates a temporary sort buffer for each object.
+fn json_object<const N: usize>(fields: [(&str, Value); N]) -> Value {
+    let mut object = serde_json::Map::with_capacity(N);
+    for (key, value) in fields {
+        object.insert(key.to_owned(), value);
+    }
+    Value::Object(object)
+}
+
 fn snapshot_value(snapshot: &SequenceSnapshot, now: Instant) -> Value {
-    json!({
+    // Interpolating a Value into json! serializes it into a new tree. Move the
+    // already encoded items and batches into the snapshot exactly once.
+    let mut result = json!({
         "sequenceId": snapshot.sequence_id.as_str(),
         "sessionGeneration": snapshot.session_generation.get(),
         "activationEpoch": snapshot.activation_epoch.get(),
-        "items": snapshot.items.iter().map(|item| json!({
-            "item": item_value(&item.item),
-            "index": item.index,
-            "isActive": item.is_active,
-        })).collect::<Vec<_>>(),
         "activeItemId": snapshot.active_item_id.as_ref().map(SequenceItemId::as_str),
-        "pendingRequests": snapshot.pending_requests.iter().map(|request| pending_request_value(request, now)).collect::<Vec<_>>(),
-        "requestFailures": snapshot.request_failures.iter().map(request_failure_value).collect::<Vec<_>>(),
         "previousEndReached": snapshot.previous_end_reached,
         "nextEndReached": snapshot.next_end_reached,
         "droppedEvents": snapshot.dropped_events,
-        "warmupTasks": snapshot.warmup_tasks.iter().map(warmup_task_value).collect::<Vec<_>>(),
         "warmupStats": {
             "started": snapshot.warmup_stats.started,
             "completed": snapshot.warmup_stats.completed,
@@ -626,18 +630,44 @@ fn snapshot_value(snapshot: &SequenceSnapshot, now: Instant) -> Value {
             "actualBytes": snapshot.warmup_stats.actual_bytes,
             "evictedEntries": snapshot.warmup_stats.evicted_entries,
         },
-    })
+    });
+    result["items"] = snapshot
+        .items
+        .iter()
+        .map(|item| {
+            json_object([
+                ("item", item_value(&item.item)),
+                ("index", Value::from(item.index)),
+                ("isActive", Value::Bool(item.is_active)),
+            ])
+        })
+        .collect();
+    result["pendingRequests"] = snapshot
+        .pending_requests
+        .iter()
+        .map(|request| pending_request_value(request, now))
+        .collect();
+    result["requestFailures"] = snapshot
+        .request_failures
+        .iter()
+        .map(request_failure_value)
+        .collect();
+    result["warmupTasks"] = snapshot
+        .warmup_tasks
+        .iter()
+        .map(warmup_task_value)
+        .collect();
+    result
 }
 
 fn item_value(item: &SequenceItem) -> Value {
-    json!({
+    let mut value = json!({
         "itemId": item.item_id.as_str(),
         "contentIdentity": {
             "providerNamespace": item.content_identity.provider_namespace,
             "value": item.content_identity.value,
         },
         "mediaKind": media_kind_wire(item.media_kind),
-        "sourceState": source_state_value(&item.source_state),
         "providerMetadataRef": item.provider_metadata_ref,
         "preloadProfile": {
             "expectedMemoryBytes": item.preload_profile.expected_memory_bytes,
@@ -645,7 +675,9 @@ fn item_value(item: &SequenceItem) -> Value {
             "ttlMs": item.preload_profile.ttl.map(duration_millis),
             "warmupWindowMs": item.preload_profile.warmup_window.map(duration_millis),
         },
-    })
+    });
+    value["sourceState"] = source_state_value(&item.source_state);
+    value
 }
 
 fn source_state_value(state: &SequenceSourceState) -> Value {
@@ -667,14 +699,14 @@ fn source_state_value(state: &SequenceSourceState) -> Value {
             cache_identity,
             expires_at_epoch_ms,
             warmup_goal,
-        } => json!({
-            "state": "resolved",
-            "sourceReference": source_reference.as_str(),
-            "sourceRevision": revision.get(),
-            "cacheIdentity": cache_identity_value(cache_identity),
-            "expiresAtEpochMs": expires_at_epoch_ms,
-            "warmupGoal": warmup_goal.as_str(),
-        }),
+        } => json_object([
+            ("state", Value::from("resolved")),
+            ("sourceReference", Value::from(source_reference.as_str())),
+            ("sourceRevision", Value::from(revision.get())),
+            ("cacheIdentity", cache_identity_value(cache_identity)),
+            ("expiresAtEpochMs", Value::from(*expires_at_epoch_ms)),
+            ("warmupGoal", Value::from(warmup_goal.as_str())),
+        ]),
         SequenceSourceState::Expired { revision } => json!({
             "state": "expired",
             "sourceRevision": revision.get(),
@@ -691,15 +723,16 @@ fn source_state_value(state: &SequenceSourceState) -> Value {
 }
 
 fn pending_request_value(request: &SequencePendingRequest, now: Instant) -> Value {
-    json!({
-        "request": request_kind_value(&request.kind, now),
+    let mut value = json!({
         "deadlineRemainingMs": duration_millis(request.deadline.saturating_duration_since(now)),
         "deliveryState": match request.delivery_state {
             player_runtime::SequenceRequestDeliveryState::Pending => "pending",
             player_runtime::SequenceRequestDeliveryState::Delivered => "delivered",
         },
         "deliveryCount": request.delivery_count,
-    })
+    });
+    value["request"] = request_kind_value(&request.kind, now);
+    value
 }
 
 fn request_kind_value(kind: &SequenceRequestKind, now: Instant) -> Value {
@@ -772,11 +805,14 @@ fn event_value(event: &SequenceEvent, now: Instant) -> Value {
             "sourceRevision": source_revision.get(),
         }),
     };
-    json!({
-        "eventSequence": event.event_sequence,
-        "sessionGeneration": event.session_generation.get(),
-        "event": payload,
-    })
+    json_object([
+        ("eventSequence", Value::from(event.event_sequence)),
+        (
+            "sessionGeneration",
+            Value::from(event.session_generation.get()),
+        ),
+        ("event", payload),
+    ])
 }
 
 fn request_failure_value(failure: &SequenceRequestFailure) -> Value {
@@ -788,13 +824,12 @@ fn request_failure_value(failure: &SequenceRequestFailure) -> Value {
 }
 
 fn preload_intent_value(intent: &SequencePreloadIntent) -> Value {
-    json!({
+    let mut value = json!({
         "sessionGeneration": intent.session_generation.get(),
         "itemId": intent.item_id.as_str(),
         "sourceReference": intent.source_reference.as_str(),
         "sourceRevision": intent.source_revision.get(),
         "warmupTaskId": intent.warmup_task_id.get(),
-        "cacheIdentity": cache_identity_value(&intent.cache_identity),
         "priority": match intent.priority {
             player_runtime::SequencePreloadPriority::Current => "current",
             player_runtime::SequencePreloadPriority::Next => "next",
@@ -810,7 +845,9 @@ fn preload_intent_value(intent: &SequencePreloadIntent) -> Value {
             "ttlMs": intent.profile.ttl.map(duration_millis),
             "warmupWindowMs": intent.profile.warmup_window.map(duration_millis),
         },
-    })
+    });
+    value["cacheIdentity"] = cache_identity_value(&intent.cache_identity);
+    value
 }
 
 fn warmup_task_value(task: &SequenceWarmupTaskSnapshot) -> Value {
@@ -908,7 +945,7 @@ fn normalize_optional_reference(
 }
 
 fn ok_envelope(value: Value) -> String {
-    json!({ "ok": true, "result": value }).to_string()
+    json_object([("ok", Value::Bool(true)), ("result", value)]).to_string()
 }
 
 fn duration_millis(duration: Duration) -> u64 {
@@ -1121,6 +1158,39 @@ mod tests {
                 .execute_json(&oversized, 1_000)
                 .contains("capacity_exceeded")
         );
+    }
+
+    #[test]
+    fn snapshot_and_event_batches_keep_nested_values_and_empty_arrays() {
+        let mut session =
+            MobileSequenceBridgeSession::from_config_json(r#"{"sequenceId":"queue"}"#)
+                .expect("config");
+        let item = resolved_item_json("a", 7);
+        let replace = format!(r#"{{"type":"replace","items":[{item}],"activeItemId":"a"}}"#);
+        assert!(
+            session
+                .execute_json(&replace, 1_000)
+                .contains(r#""ok":true"#)
+        );
+        let snapshot: Value = serde_json::from_str(&session.snapshot_json()).expect("snapshot");
+        let result = &snapshot["result"];
+        let first = &result["items"][0];
+        assert_eq!(first["index"], 0);
+        assert_eq!(first["isActive"], true);
+        let state = &first["item"]["sourceState"];
+        assert_eq!(state["state"], "resolved");
+        assert_eq!(state["sourceRevision"], 7);
+        assert_eq!(state["sourceReference"], "source-a-7");
+        assert_eq!(state.get("expiresAtEpochMs"), Some(&Value::Null));
+        assert_eq!(state["cacheIdentity"]["contentIdentity"], "content-a");
+        for field in ["pendingRequests", "requestFailures", "warmupTasks"] {
+            assert_eq!(result[field], json!([]));
+        }
+        let batch: Value = serde_json::from_str(&session.drain_events_json(512)).expect("events");
+        assert!(batch["result"]["events"][0]["event"]["type"].is_string());
+        let empty: Value = serde_json::from_str(&session.drain_events_json(512)).expect("empty");
+        assert_eq!(empty, json!({"ok": true, "result": {"events": []}}));
+        assert!(session.drain_events_json(0).contains("invalid_argument"));
     }
 
     #[test]

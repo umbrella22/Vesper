@@ -576,23 +576,25 @@ fn parse_track(uris: &ControlUris<'_>, description: &str) -> Result<(Url, Tracks
                 .split(';')
                 .filter_map(|entry| entry.trim().split_once('='))
             {
-                let key = key.trim().to_ascii_lowercase();
+                let key = key.trim();
                 let value = value.trim();
-                match (codec, key.as_str()) {
-                    (VideoCodec::Avc, "packetization-mode") => {
+                match codec {
+                    VideoCodec::Avc if key.eq_ignore_ascii_case("packetization-mode") => {
                         mode_supported &= matches!(value, "0" | "1")
                     }
-                    (VideoCodec::Avc, "sprop-parameter-sets") => {
+                    VideoCodec::Avc if key.eq_ignore_ascii_case("sprop-parameter-sets") => {
                         parse_parameter_sets(&mut config, value, None)?;
                     }
-                    (VideoCodec::Hevc, "sprop-max-don-diff") => mode_supported &= value == "0",
-                    (VideoCodec::Hevc, "sprop-vps") => {
+                    VideoCodec::Hevc if key.eq_ignore_ascii_case("sprop-max-don-diff") => {
+                        mode_supported &= value == "0"
+                    }
+                    VideoCodec::Hevc if key.eq_ignore_ascii_case("sprop-vps") => {
                         parse_parameter_sets(&mut config, value, Some(32))?;
                     }
-                    (VideoCodec::Hevc, "sprop-sps") => {
+                    VideoCodec::Hevc if key.eq_ignore_ascii_case("sprop-sps") => {
                         parse_parameter_sets(&mut config, value, Some(33))?;
                     }
-                    (VideoCodec::Hevc, "sprop-pps") => {
+                    VideoCodec::Hevc if key.eq_ignore_ascii_case("sprop-pps") => {
                         parse_parameter_sets(&mut config, value, Some(34))?;
                     }
                     _ => (),
@@ -926,6 +928,31 @@ mod tests {
     use super::*;
     use std::io::BufRead;
     use std::net::TcpListener;
+
+    #[test]
+    fn mixed_case_fmtp_keys_still_reject_unsupported_packetization() {
+        let origin = parse_uri("rtsp://127.0.0.1:8554/live").expect("origin");
+        let description = Message {
+            header: "RTSP/1.0 200 OK\r\nContent-Base: /live/\r\n\r\n".into(),
+            body: Vec::new(),
+        };
+        let uris = ControlUris::from_description(&origin, &description).expect("base");
+        for (codec, key, rejected) in [
+            ("H264", "Packetization-MODE", "2"),
+            ("H265", "SPROP-Max-Don-Diff", "1"),
+        ] {
+            let sdp = |value| {
+                format!(
+                    "v=0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 {codec}/90000\r\na=fmtp:96 {key} = {value}\r\na=control:trackID=0\r\n"
+                )
+            };
+            assert!(parse_track(&uris, &sdp("0")).is_ok());
+            assert!(matches!(
+                parse_track(&uris, &sdp(rejected)),
+                Err(Error::UnsupportedVideo)
+            ));
+        }
+    }
 
     #[test]
     fn track_control_stays_on_the_selected_origin() {

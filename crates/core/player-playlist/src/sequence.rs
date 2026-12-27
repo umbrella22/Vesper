@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 /// Default maximum number of items retained by one sequence session.
@@ -187,21 +188,23 @@ impl SequenceCacheIdentity {
 
     /// Returns a collision-resistant length-prefixed cache key representation.
     pub fn canonical_key(&self) -> String {
-        let mut key = String::from("vesper-sequence-cache:v1");
-        for value in [
+        const PREFIX: &str = "vesper-sequence-cache:v1";
+        let values = [
             self.provider_namespace.as_str(),
             self.content_identity.as_str(),
             self.rendition_identity.as_str(),
             self.resource_identity.as_str(),
             self.access_partition.as_str(),
-        ] {
-            key.push(':');
-            key.push_str(&value.len().to_string());
-            key.push(':');
-            key.push_str(value);
+        ];
+        // Allow room for the usual length prefixes and revision. Writing to a
+        // String is infallible and avoids a temporary String for each number.
+        let content_bytes = values.iter().map(|value| value.len()).sum::<usize>();
+        let mut key = String::with_capacity(PREFIX.len() + content_bytes + 32);
+        key.push_str(PREFIX);
+        for value in values {
+            let _ = write!(key, ":{}:{value}", value.len());
         }
-        key.push(':');
-        key.push_str(&self.source_revision.get().to_string());
+        let _ = write!(key, ":{}", self.source_revision.get());
         key
     }
 
@@ -2923,6 +2926,10 @@ mod tests {
         assert!(!key.contains("source-ref"));
         assert!(!key.contains("https://"));
         assert!(key.ends_with(":7"));
+        assert_eq!(
+            cache("é:clip", 12).canonical_key(),
+            "vesper-sequence-cache:v1:16:example.provider:7:é:clip:5:1080p:5:media:6:public:12"
+        );
     }
 
     #[test]

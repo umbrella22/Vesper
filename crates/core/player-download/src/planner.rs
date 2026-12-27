@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use player_dash_hls_bridge::{
@@ -143,8 +144,9 @@ where
 
         let mut media = vec![("video", variant_media)];
         let selected_audio = select_hls_audio(&master.audio, &variant.attributes, profile);
+        let audio_text;
         if let Some(audio_uri) = selected_audio.and_then(|audio| audio.uri.as_deref()) {
-            let audio_text = self.client.fetch_text(audio_uri)?;
+            audio_text = self.client.fetch_text(audio_uri)?;
             media.push(("audio", parse_hls_media_playlist(audio_uri, &audio_text)?));
         }
 
@@ -315,7 +317,7 @@ where
                 }
             } else {
                 let remote = item.base_uri.clone();
-                let extension = extension_from_uri(&remote, "mp4");
+                let extension = extension_from_uri(&item.base_uri, "mp4");
                 let resource_id = format!("dash-{stream_key}-media");
                 resource_ids.push(resource_id.clone());
                 resources.push(DownloadResourceRecord {
@@ -507,7 +509,7 @@ where
 fn build_hls_media_asset_index<C>(
     planner: &DownloadPlanner<C>,
     manifest_path: &str,
-    media_playlists: Vec<(&str, HlsMediaPlaylist)>,
+    media_playlists: Vec<(&str, HlsMediaPlaylist<'_>)>,
     root_is_media_playlist: bool,
 ) -> PlayerResult<DownloadAssetIndex>
 where
@@ -524,23 +526,26 @@ where
         checksum: None,
     }];
     let mut segments = Vec::new();
-    let mut streams = Vec::new();
+    let media_count = media_playlists.len();
+    let mut streams = Vec::with_capacity(media_count);
     let mut map_resources = HashMap::<String, (String, PathBuf)>::new();
     let mut total_size_bytes = 0_u64;
 
-    for (media_id, playlist) in &media_playlists {
+    for (media_id, playlist) in media_playlists {
         let mut stream_resource_ids = Vec::new();
-        let mut stream_segment_ids = Vec::new();
-        let playlist_path = if root_is_media_playlist && media_playlists.len() == 1 {
+        let mut stream_segment_ids = Vec::with_capacity(playlist.segments.len());
+        let playlist_path = if root_is_media_playlist && media_count == 1 {
             PathBuf::from("index.m3u8")
         } else {
             PathBuf::from(format!("{media_id}.m3u8"))
         };
-        let mut local_maps = HashMap::<String, PathBuf>::new();
+        // Keep the parser's map indices, including repeated declarations that
+        // share a single local file with another rendition.
+        let mut local_maps = Vec::with_capacity(playlist.maps.len());
         for (map_index, map) in playlist.maps.iter().enumerate() {
             let key = format!("{}:{:?}", map.uri, map.byte_range);
             if let Some((resource_id, relative_path)) = map_resources.get(&key) {
-                local_maps.insert(key, relative_path.clone());
+                local_maps.push(relative_path.clone());
                 stream_resource_ids.push(resource_id.clone());
             } else {
                 let size = planner.probe_required_size(&map.uri, map.byte_range)?;
@@ -561,24 +566,25 @@ where
                     checksum: None,
                 });
                 stream_resource_ids.push(resource_id.clone());
-                map_resources.insert(key.clone(), (resource_id, relative_path.clone()));
-                local_maps.insert(key, relative_path);
+                map_resources.insert(key, (resource_id, relative_path.clone()));
+                local_maps.push(relative_path);
             }
         }
 
-        for segment in &playlist.segments {
+        let media_text = rewrite_hls_media(media_id, &playlist, &local_maps);
+        for segment in playlist.segments {
             ensure_segment_capacity(segments.len())?;
             let size = planner.probe_required_size(&segment.uri, segment.byte_range)?;
             add_total_size(&mut total_size_bytes, size)?;
             let segment_id = format!("hls-{media_id}-{}", segment.sequence);
             segments.push(DownloadSegmentRecord {
                 segment_id: segment_id.clone(),
-                uri: segment.uri.clone(),
                 relative_path: Some(PathBuf::from(format!(
                     "segments/{media_id}-{:05}.{}",
                     segment.sequence,
                     extension_from_uri(&segment.uri, "ts")
                 ))),
+                uri: segment.uri,
                 sequence: Some(segment.sequence),
                 byte_range: segment.byte_range,
                 size_bytes: Some(size),
@@ -587,7 +593,6 @@ where
             stream_segment_ids.push(segment_id);
         }
 
-        let media_text = rewrite_hls_media(media_id, playlist, &local_maps);
         let playlist_resource_id = format!("hls-{media_id}-playlist");
         resources.push(DownloadResourceRecord {
             resource_id: playlist_resource_id.clone(),
@@ -601,11 +606,11 @@ where
         });
         stream_resource_ids.push(playlist_resource_id);
         streams.push(DownloadAssetStream {
-            stream_id: (*media_id).to_owned(),
-            kind: hls_stream_kind(media_id, media_playlists.len()),
+            stream_id: media_id.to_owned(),
+            kind: hls_stream_kind(media_id, media_count),
             language: None,
             codec: None,
-            label: Some((*media_id).to_owned()),
+            label: Some(media_id.to_owned()),
             quality_rank: None,
             resource_ids: stream_resource_ids,
             segment_ids: stream_segment_ids,
@@ -614,7 +619,7 @@ where
     }
 
     if root_is_media_playlist
-        && media_playlists.len() == 1
+        && media_count == 1
         && let Some(media_playlist) = resources
             .iter()
             .position(|resource| resource.resource_id.ends_with("-playlist"))
@@ -684,11 +689,11 @@ struct HlsRendition {
 }
 
 #[derive(Debug, Clone)]
-struct HlsMediaPlaylist {
-    target_duration: Option<String>,
-    version: Option<String>,
+struct HlsMediaPlaylist<'a> {
+    target_duration: Option<&'a str>,
+    version: Option<&'a str>,
     maps: Vec<HlsMap>,
-    segments: Vec<HlsSegment>,
+    segments: Vec<HlsSegment<'a>>,
 }
 
 #[derive(Debug, Clone)]
@@ -698,9 +703,9 @@ struct HlsMap {
 }
 
 #[derive(Debug, Clone)]
-struct HlsSegment {
+struct HlsSegment<'a> {
     uri: String,
-    duration: Option<String>,
+    duration: Option<&'a str>,
     byte_range: Option<DownloadByteRange>,
     sequence: u64,
     map_index: Option<usize>,
@@ -753,7 +758,10 @@ fn parse_hls_master_playlist(
     Ok(HlsMasterPlaylist { variants, audio })
 }
 
-fn parse_hls_media_playlist(manifest_uri: &str, manifest: &str) -> PlayerResult<HlsMediaPlaylist> {
+fn parse_hls_media_playlist<'a>(
+    manifest_uri: &str,
+    manifest: &'a str,
+) -> PlayerResult<HlsMediaPlaylist<'a>> {
     let mut target_duration = None;
     let mut version = None;
     let mut end_list = false;
@@ -776,11 +784,11 @@ fn parse_hls_media_playlist(manifest_uri: &str, manifest: &str) -> PlayerResult<
         .filter(|line| !line.is_empty())
     {
         if let Some(value) = line.strip_prefix("#EXT-X-TARGETDURATION:") {
-            target_duration = Some(value.trim().to_owned());
+            target_duration = Some(value.trim());
             continue;
         }
         if let Some(value) = line.strip_prefix("#EXT-X-VERSION:") {
-            version = Some(value.trim().to_owned());
+            version = Some(value.trim());
             continue;
         }
         if let Some(value) = line.strip_prefix("#EXT-X-MEDIA-SEQUENCE:") {
@@ -828,8 +836,7 @@ fn parse_hls_media_playlist(manifest_uri: &str, manifest: &str) -> PlayerResult<
                     .split_once(',')
                     .map(|(duration, _)| duration)
                     .unwrap_or(value)
-                    .trim()
-                    .to_owned(),
+                    .trim(),
             );
             continue;
         }
@@ -965,38 +972,33 @@ fn rewrite_hls_master(
 
 fn rewrite_hls_media(
     media_id: &str,
-    playlist: &HlsMediaPlaylist,
-    local_maps: &HashMap<String, PathBuf>,
+    playlist: &HlsMediaPlaylist<'_>,
+    local_maps: &[PathBuf],
 ) -> String {
-    let mut text = "#EXTM3U\n".to_owned();
-    text.push_str(&format!(
-        "#EXT-X-VERSION:{}\n",
-        playlist.version.as_deref().unwrap_or("3")
-    ));
+    let mut text = String::from("#EXTM3U\n");
+    let _ = writeln!(text, "#EXT-X-VERSION:{}", playlist.version.unwrap_or("3"));
     text.push_str("#EXT-X-PLAYLIST-TYPE:VOD\n");
-    if let Some(target_duration) = playlist.target_duration.as_deref() {
-        text.push_str(&format!("#EXT-X-TARGETDURATION:{target_duration}\n"));
+    if let Some(target_duration) = playlist.target_duration {
+        let _ = writeln!(text, "#EXT-X-TARGETDURATION:{target_duration}");
     }
-    let mut previous_map_key = None;
+    let mut previous_map = None;
     for segment in &playlist.segments {
         if segment.discontinuity {
             text.push_str("#EXT-X-DISCONTINUITY\n");
         }
-        if let Some(map) = segment.map_index.and_then(|index| playlist.maps.get(index)) {
-            let key = format!("{}:{:?}", map.uri, map.byte_range);
-            if previous_map_key.as_ref() != Some(&key) {
-                if let Some(path) = local_maps.get(&key) {
-                    text.push_str(&format!("#EXT-X-MAP:URI=\"{}\"\n", path.display()));
-                }
-                previous_map_key = Some(key);
-            }
+        if let Some(path) = segment.map_index.and_then(|index| local_maps.get(index))
+            && previous_map != Some(path)
+        {
+            let _ = writeln!(text, "#EXT-X-MAP:URI=\"{}\"", path.display());
+            previous_map = Some(path);
         }
-        text.push_str(&format!(
-            "#EXTINF:{},\nsegments/{media_id}-{:05}.{}\n",
-            segment.duration.as_deref().unwrap_or("0"),
+        let _ = writeln!(
+            text,
+            "#EXTINF:{},\nsegments/{media_id}-{:05}.{}",
+            segment.duration.unwrap_or("0"),
             segment.sequence,
             extension_from_uri(&segment.uri, "ts")
-        ));
+        );
     }
     text.push_str("#EXT-X-ENDLIST\n");
     text
@@ -1856,7 +1858,7 @@ fn rewrite_dash_mpd(manifest: &DashManifest, selected: &[DashSelectedRepresentat
             let extension = extension_from_uri(&item.base_uri, "mp4");
             output.push_str(&format!(
                 "<BaseURL>media/{stream_key}.{}</BaseURL><SegmentBase />",
-                escape_xml_text(&extension)
+                escape_xml_text(extension)
             ));
         }
         output.push_str("</Representation></AdaptationSet>");
@@ -2014,10 +2016,14 @@ fn resolve_uri(base: &str, reference: &str) -> String {
         .rsplit_once('/')
         .map(|(prefix, _)| prefix)
         .unwrap_or(base_without_query);
-    format!("{prefix}/{reference}")
+    let mut resolved = String::with_capacity(prefix.len() + 1 + reference.len());
+    resolved.push_str(prefix);
+    resolved.push('/');
+    resolved.push_str(reference);
+    resolved
 }
 
-fn extension_from_uri(uri: &str, default_extension: &str) -> String {
+fn extension_from_uri<'a>(uri: &'a str, default_extension: &'a str) -> &'a str {
     let locator = uri.split(['?', '#']).next().unwrap_or_default();
     let path = match locator.split_once("://") {
         Some((_, authority_and_path)) => authority_and_path
@@ -2036,7 +2042,6 @@ fn extension_from_uri(uri: &str, default_extension: &str) -> String {
                     .all(|character| character.is_ascii_alphanumeric())
         })
         .unwrap_or(default_extension)
-        .to_owned()
 }
 
 fn parse_flv_clip_manifest(base_uri: &str, manifest: &str) -> PlayerResult<Vec<String>> {
@@ -2387,6 +2392,38 @@ mod tests {
                 length: 12
             })
         );
+    }
+
+    #[test]
+    fn hls_rewrite_reuses_identical_maps_but_preserves_range_changes() {
+        let uri = "https://cdn.test/media.m3u8";
+        let manifest = concat!(
+            "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-MEDIA-SEQUENCE:9\n",
+            "#EXT-X-MAP:URI=\"init.mp4\",BYTERANGE=\"8@0\"\n#EXTINF:4.000,Title\na.m4s?x=1\n",
+            "#EXT-X-MAP:URI=\"init.mp4\",BYTERANGE=\"8@0\"\n#EXTINF:3.50,\nb.m4s\n",
+            "#EXT-X-DISCONTINUITY\n#EXT-X-MAP:URI=\"init.mp4\",BYTERANGE=\"8@8\"\nc.m4s\n",
+            "#EXT-X-MAP:URI=\"init.mp4\",BYTERANGE=\"8@0\"\nd.m4s\n#EXT-X-ENDLIST\n",
+        );
+        let index = DownloadPlanner::new(
+            FakeClient::default()
+                .with_text(uri, manifest)
+                .with_default_size(32),
+        )
+        .plan(&hls_source(uri), &DownloadProfile::default())
+        .expect("ranged maps");
+        assert_eq!(
+            index.resources[0].generated_text.as_deref(),
+            Some(concat!(
+                "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-PLAYLIST-TYPE:VOD\n",
+                "#EXT-X-MAP:URI=\"segments/media-init-0.mp4\"\n",
+                "#EXTINF:4.000,\nsegments/media-00009.m4s\n#EXTINF:3.50,\nsegments/media-00010.m4s\n",
+                "#EXT-X-DISCONTINUITY\n#EXT-X-MAP:URI=\"segments/media-init-2.mp4\"\n",
+                "#EXTINF:0,\nsegments/media-00011.m4s\n#EXT-X-MAP:URI=\"segments/media-init-0.mp4\"\n",
+                "#EXTINF:0,\nsegments/media-00012.m4s\n#EXT-X-ENDLIST\n",
+            ))
+        );
+        assert_eq!(index.segments[0].uri, "https://cdn.test/a.m4s?x=1");
+        assert_eq!(index.total_size_bytes, Some(144));
     }
 
     #[test]

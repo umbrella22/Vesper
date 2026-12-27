@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use crate::{
@@ -607,7 +608,7 @@ fn parse_u32(value: &str) -> Option<u32> {
     value.trim().parse().ok()
 }
 
-fn child_text<'a>(node: &'a XmlNode, name: &str) -> Option<&'a str> {
+fn child_text<'a>(node: &'a XmlNode<'_>, name: &'a str) -> Option<&'a str> {
     node.children_named(name)
         .find_map(|child| (!child.text.trim().is_empty()).then(|| child.text.trim()))
 }
@@ -734,18 +735,22 @@ fn normalize_relative_path(path: &str) -> String {
     }
 }
 
-#[derive(Debug, Clone)]
-struct XmlNode {
-    name: String,
-    attributes: HashMap<String, String>,
+// The XML tree is temporary. Only decoded entities and the final manifest
+// need owned strings for attributes.
+type XmlAttributes<'a> = HashMap<&'a str, Cow<'a, str>>;
+
+#[derive(Debug)]
+struct XmlNode<'a> {
+    name: &'a str,
+    attributes: XmlAttributes<'a>,
     text: String,
-    children: Vec<XmlNode>,
+    children: Vec<XmlNode<'a>>,
 }
 
-impl XmlNode {
-    fn new(name: impl Into<String>) -> Self {
+impl<'a> XmlNode<'a> {
+    fn new(name: &'a str) -> Self {
         Self {
-            name: name.into(),
+            name,
             attributes: HashMap::new(),
             text: String::new(),
             children: Vec::new(),
@@ -753,22 +758,21 @@ impl XmlNode {
     }
 
     fn local_name(&self) -> &str {
-        local_name(&self.name)
+        local_name(self.name)
     }
 
     fn attr(&self, name: &str) -> Option<&str> {
-        self.attributes.get(name).map(String::as_str).or_else(|| {
+        self.attributes.get(name).map(Cow::as_ref).or_else(|| {
             self.attributes
                 .iter()
-                .find_map(|(key, value)| (local_name(key) == name).then_some(value.as_str()))
+                .find_map(|(key, value)| (local_name(key) == name).then_some(value.as_ref()))
         })
     }
 
-    fn children_named<'a>(&'a self, name: &str) -> impl Iterator<Item = &'a XmlNode> + 'a {
-        let name = name.to_owned();
+    fn children_named<'n>(&'n self, name: &'n str) -> impl Iterator<Item = &'n Self> {
         self.children
             .iter()
-            .filter(move |child| child.local_name() == name.as_str())
+            .filter(move |child| child.local_name() == name)
     }
 }
 
@@ -778,7 +782,7 @@ fn local_name(name: &str) -> &str {
         .unwrap_or(name)
 }
 
-fn parse_xml_document(input: &str) -> DashHlsResult<XmlNode> {
+fn parse_xml_document(input: &str) -> DashHlsResult<XmlNode<'_>> {
     let mut stack = vec![XmlNode::new("#document")];
     let mut cursor = 0;
 
@@ -904,7 +908,7 @@ fn find_tag_end(input: &str, tag_start: usize) -> DashHlsResult<usize> {
     Err(DashHlsError::InvalidMpd("unterminated XML tag".to_owned()))
 }
 
-fn parse_start_tag(body: &str) -> DashHlsResult<(String, HashMap<String, String>)> {
+fn parse_start_tag(body: &str) -> DashHlsResult<(&str, XmlAttributes<'_>)> {
     let mut chars = body.char_indices();
     let name_end = chars
         .find_map(|(index, ch)| ch.is_whitespace().then_some(index))
@@ -916,10 +920,10 @@ fn parse_start_tag(body: &str) -> DashHlsResult<(String, HashMap<String, String>
         ));
     }
     let attributes = parse_attributes(&body[name_end..])?;
-    Ok((name.to_owned(), attributes))
+    Ok((name, attributes))
 }
 
-fn parse_attributes(input: &str) -> DashHlsResult<HashMap<String, String>> {
+fn parse_attributes(input: &str) -> DashHlsResult<XmlAttributes<'_>> {
     let bytes = input.as_bytes();
     let mut cursor = 0;
     let mut attributes = HashMap::new();
@@ -978,21 +982,42 @@ fn parse_attributes(input: &str) -> DashHlsResult<HashMap<String, String>> {
             }
             decode_xml_entities(&input[value_start..cursor])?
         };
-        attributes.insert(key.to_owned(), value);
+        attributes.insert(key, value);
     }
 
     Ok(attributes)
 }
 
-fn decode_xml_entities(input: &str) -> DashHlsResult<String> {
+fn decode_xml_entities(input: &str) -> DashHlsResult<Cow<'_, str>> {
     quick_xml::escape::unescape(input)
-        .map(|text| text.into_owned())
         .map_err(|error| DashHlsError::InvalidMpd(format!("invalid XML entity: {error}")))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn xml_attributes_borrow_plain_values_and_decode_entities_before_lookup() {
+        let root = parse_xml_document(
+            r#"<d:MPD id="raw" x:id="fallback" x:label='A &amp; B'>a&#x26;<!-- split -->b</d:MPD>"#,
+        )
+        .expect("namespaced XML");
+        let node = root.children_named("MPD").next().expect("MPD");
+        assert!(matches!(
+            node.attributes.get("id"),
+            Some(Cow::Borrowed("raw"))
+        ));
+        assert_eq!(node.attr("id"), Some("raw"));
+        assert_eq!(node.attr("label"), Some("A & B"));
+        assert_eq!(node.text, "a&b");
+        for xml in [r#"<MPD id="&bogus;"/>"#, "<MPD>&bogus;</MPD>"] {
+            assert!(matches!(
+                parse_xml_document(xml),
+                Err(DashHlsError::InvalidMpd(message)) if message.contains("invalid XML entity")
+            ));
+        }
+    }
 
     #[test]
     fn parses_static_segment_base_vod_mpd() {
