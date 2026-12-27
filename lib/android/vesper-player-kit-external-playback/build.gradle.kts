@@ -135,14 +135,14 @@ extensions.configure<KotlinAndroidProjectExtension>("kotlin") {
 }
 
 dependencies {
-    val media3Version = "1.11.1"
+    val media3Version = "1.11.2"
     val okhttpVersion = "5.5.1"
 
     api(project.dependencies.project(":vesper-player-kit"))
     api(project.dependencies.project(":vesper-player-kit-ffmpeg-runtime"))
     api("androidx.appcompat:appcompat:1.8.0")
     api("androidx.media3:media3-cast:$media3Version")
-    api("androidx.mediarouter:mediarouter:1.9.0")
+    api("androidx.mediarouter:mediarouter:1.9.1")
     api("com.google.android.gms:play-services-cast-framework:23.0.0")
     implementation("com.squareup.okhttp3:okhttp:$okhttpVersion")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")

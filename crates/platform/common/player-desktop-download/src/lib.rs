@@ -1974,7 +1974,7 @@ fn format_bytes(value: u64) -> String {
 pub fn normalized_progress_ratio(progress: &DownloadProgressSnapshot) -> Option<f32> {
     progress
         .completion_ratio()
-        .or_else(|| match progress.total_segments {
+        .or(match progress.total_segments {
             Some(total_segments) if total_segments > 0 => {
                 Some(progress.received_segments as f32 / total_segments as f32)
             }

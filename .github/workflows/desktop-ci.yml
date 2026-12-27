@@ -29,6 +29,10 @@ on:
       - "crates/platform/common/**"
       - "crates/platform/desktop/**"
       - "examples/basic-player/**"
+      - "examples/desktop-wgpui-host/Cargo.*"
+      - "crates/vendor/zbus/**"
+      - "third_party/zbus/**"
+      - ".github/scripts/check-zbus-backport.py"
       - "third_party/wgpui/**"
   push:
     branches:
@@ -61,6 +65,10 @@ on:
       - "crates/platform/common/**"
       - "crates/platform/desktop/**"
       - "examples/basic-player/**"
+      - "examples/desktop-wgpui-host/Cargo.*"
+      - "crates/vendor/zbus/**"
+      - "third_party/zbus/**"
+      - ".github/scripts/check-zbus-backport.py"
       - "third_party/wgpui/**"
   workflow_dispatch:
 
@@ -96,7 +104,10 @@ jobs:
         run: cargo install cargo-audit --version 0.23.0 --locked
 
       - name: Audit workspace dependencies
-        run: cargo audit --file Cargo.lock --deny unsound --deny yanked
+        run: |
+          cargo audit --file Cargo.lock --deny unsound --deny yanked
+          cargo audit --no-fetch --file examples/desktop-wgpui-host/Cargo.lock --deny unsound --deny yanked
+          python3 .github/scripts/check-zbus-backport.py
 
   rust-lint:
     name: Rust Format and Clippy
@@ -363,6 +374,8 @@ jobs:
           mkdir -p "$dest/third_party/wgpui/src/platform"
           cp "target/release/basic-player$suffix" "$dest/vesper-basic-player-$DESKTOP_LABEL$suffix"
           cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$dest/"
+          mkdir -p "$dest/third_party/zbus"
+          cp third_party/zbus/{LICENSE,VESPER.md} "$dest/third_party/zbus/"
           cp third_party/wgpui/{LICENSE,VESPER.md} "$dest/third_party/wgpui/"
           cp third_party/wgpui/src/platform/{clipboard_licenses,microsoft_terminal_license}.txt "$dest/third_party/wgpui/src/platform/"
 

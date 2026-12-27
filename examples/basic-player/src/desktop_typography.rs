@@ -120,7 +120,11 @@ fn pixel_scale(font: &Font, pixel_height: f32) -> Option<(f32, f32)> {
     let height = ascent - line.descender.to_f32();
     // Overlay sizes describe ascent-to-descent height, not pixels per em.
     // Keep that convention for both layout advances and outline coordinates.
-    (height > 0.0).then(|| (pixel_height / height, ascent))
+    if height > 0.0 {
+        Some((pixel_height / height, ascent))
+    } else {
+        None
+    }
 }
 
 struct RasterSink {

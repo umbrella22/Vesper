@@ -46,7 +46,7 @@ extensions.configure<KotlinAndroidProjectExtension>("kotlin") {
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
-    val media3Version = "1.11.1"
+    val media3Version = "1.11.2"
 
     api(project.dependencies.project(":vesper-player-kit"))
     api(composeBom)

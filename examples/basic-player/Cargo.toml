@@ -21,7 +21,7 @@ wgpui = { path = "../../third_party/wgpui", version = "=0.4.1" }
 image = { version = "0.25", default-features = false }
 flume = "0.12"
 futures-lite = "2"
-dirs = "4"
+dirs = "7"
 hex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -46,3 +46,6 @@ required-features = ["window-tests"]
 raw-window-handle = "0.6"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSView", "NSWindow", "NSScreen"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+zbus = { version = "5.19", default-features = false, features = ["async-io"] }

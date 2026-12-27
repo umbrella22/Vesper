@@ -4,7 +4,6 @@ description = "Procedural macros for exporting Vesper native plugin capabilities
 authors.workspace = true
 version.workspace = true
 edition.workspace = true
-homepage.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true

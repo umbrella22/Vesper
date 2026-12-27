@@ -12,8 +12,8 @@ Add both packages from pub.dev to the app's `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  vesper_player: 0.15.0
-  vesper_player_desktop: 0.15.0
+  vesper_player: 0.15.1
+  vesper_player_desktop: 0.15.1
 ```
 
 Run `flutter pub get` and build the app. CMake selects the prebuilt bridge for

@@ -10,7 +10,7 @@ crate-type = ["cdylib", "rlib"]
 name = "vesper_player_android"
 
 [dependencies]
-jni = "0.22.4"
+jni = "0.22.5"
 player-model = { path = "../../../model/player-model" }
 player-plugin = { package = "vesper-player-plugin", path = "../../../plugin/player-plugin" }
 player-plugin-abi = { package = "vesper-player-plugin-abi", path = "../../../plugin/player-plugin-abi" }

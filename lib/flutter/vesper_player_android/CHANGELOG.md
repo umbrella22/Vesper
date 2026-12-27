@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.15.1 - 2026-12-27
+
+- Use AndroidX Activity 1.13.1 and the matching Media3 1.11.2 host kit.
+
 ## 0.15.0 - 2026-12-06
 
 ## 0.14.0 - 2026-12-06

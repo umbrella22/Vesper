@@ -33,9 +33,9 @@ Rust 桌面应用可从 [WGPUI 播放器](#desktop-rust) 开始，C 和 C++ 宿�
 
 ```yaml
 dependencies:
-  vesper_player: 0.15.0
-  vesper_player_macos: 0.15.0
-  vesper_player_desktop: 0.15.0
+  vesper_player: 0.15.1
+  vesper_player_macos: 0.15.1
+  vesper_player_desktop: 0.15.1
 ```
 
 执行 `flutter pub get`。只做移动端时，保留 `vesper_player` 即可。桌面应用还需提供同架构的 libmpv，客户端 API 须为 2.x 且至少为 2.5。macOS 由 SwiftPM 嵌入 arm64 桥接库，Linux 和 Windows 由 CMake 自动选取目标架构的预编译库。启用沙箱的 Mac 应用播放网络视频时，还需要开启 Outgoing Connections (Client) 权限。
@@ -72,9 +72,9 @@ Future<VesperPlayerController> openVideo() async {
 
 ```kotlin
 dependencies {
-    implementation("io.github.umbrella22.vesper:vesper-player-kit:0.15.0")
+    implementation("io.github.umbrella22.vesper:vesper-player-kit:0.15.1")
     // 使用 Compose 的 VesperPlayerSurface 时添加。
-    implementation("io.github.umbrella22.vesper:vesper-player-kit-compose:0.15.0")
+    implementation("io.github.umbrella22.vesper:vesper-player-kit-compose:0.15.1")
 }
 ```
 
@@ -84,13 +84,13 @@ dependencies {
 
 ### iOS 包
 
-在 Xcode 中添加包依赖 `https://github.com/umbrella22/VesperPlayerKit.git`，选择精确版本 `0.15.0`，将 `VesperPlayerKit` 链接到应用 target。使用 SwiftUI Stage 控件时，再链接 `VesperPlayerKitUI`。播放器如何跟随视图初始化和释放，见 [SwiftUI 快速开始](lib/ios/VesperPlayerKit/README.md#minimal-swiftui-usage)。
+在 Xcode 中添加包依赖 `https://github.com/umbrella22/VesperPlayerKit.git`，选择精确版本 `0.15.1`，将 `VesperPlayerKit` 链接到应用 target。使用 SwiftUI Stage 控件时，再链接 `VesperPlayerKitUI`。播放器如何跟随视图初始化和释放，见 [SwiftUI 快速开始](lib/ios/VesperPlayerKit/README.md#minimal-swiftui-usage)。
 
 <a name="harmonyos鸿蒙原生预览版"></a>
 
 ### 鸿蒙 HAR
 
-从 [SDK Release](https://github.com/umbrella22/Vesper/releases/tag/v0.15.0) 下载核心包 `vesper-player-kit.har`。使用 ArkUI 视频表面时添加 `vesper-player-kit-arkui.har`，需要 Stage 控件时再添加 `vesper-player-kit-arkui-ui.har`。从同一标签取包，在工程中声明本地 `file:` 依赖，再执行 `ohpm install --all`。模块路径和工程根目录的 overrides 写法见 [DevEco Studio 接入步骤](lib/harmony/TESTING.md#integrate-the-hars)。
+从 [SDK Release](https://github.com/umbrella22/Vesper/releases/tag/v0.15.1) 下载核心包 `vesper-player-kit.har`。使用 ArkUI 视频表面时添加 `vesper-player-kit-arkui.har`，需要 Stage 控件时再添加 `vesper-player-kit-arkui-ui.har`。从同一标签取包，在工程中声明本地 `file:` 依赖，再执行 `ohpm install --all`。模块路径和工程根目录的 overrides 写法见 [DevEco Studio 接入步骤](lib/harmony/TESTING.md#integrate-the-hars)。
 
 <a name="你会获得什么"></a>
 
@@ -138,16 +138,16 @@ Rust 宿主自带下载库。WGPU 渲染器可在兼容的 HDR 屏幕上呈现 P
 
 ## 插件开发
 
-插件 CLI 和 Rust author SDK 使用统一的 `0.15.0` 版本。安装 CLI 后可创建 Rust 或 C++17 插件。Rust 模板将 `vesper-player-plugin` 以 `player-plugin` 为依赖名引入。
+插件 CLI 和 Rust author SDK 使用统一的 `0.15.1` 版本。安装 CLI 后可创建 Rust 或 C++17 插件。Rust 模板将 `vesper-player-plugin` 以 `player-plugin` 为依赖名引入。
 
 ```sh
-cargo install vesper-player-cli --version 0.15.0 --locked
+cargo install vesper-player-cli --version 0.15.1 --locked
 vesper plugin new /tmp/vesper-gain --plugin-id dev.example.gain --language rust
 ```
 
 ```toml
 [dependencies]
-player-plugin = { package = "vesper-player-plugin", version = "=0.15.0" }
+player-plugin = { package = "vesper-player-plugin", version = "=0.15.1" }
 ```
 
 Android 将动态库和注册描述打入 AAR，iOS 将带注册描述的 XCFramework 嵌入应用并签名。应用使用 `VesperPluginReference` 选择已安装的插件能力。[插件开发 API](lib/doc/plugin-author-api.md) · [CLI 构建与产物检查](crates/tools/player-cli/README.md#plugin-author-workflow) · [移动端注册文件示例](crates/tools/player-cli/README.md#mobile-native-artifact-distribution) · [ABI 迁移](lib/doc/native-plugin-migration.md)
@@ -156,7 +156,7 @@ Android 将动态库和注册描述打入 AAR，iOS 将带注册描述的 XCFram
 
 ## Release 下载
 
-[SDK `v0.15.0`](https://github.com/umbrella22/Vesper/releases/tag/v0.15.0) 附带 `SHA256SUMS.txt`，可用于核对下载文件。鸿蒙 HAR 单独使用预览版本号 `0.9.1-harmony.0`。
+[SDK `v0.15.1`](https://github.com/umbrella22/Vesper/releases/tag/v0.15.1) 附带 `SHA256SUMS.txt`，可用于核对下载文件。鸿蒙 HAR 单独使用预览版本号 `0.9.1-harmony.0`。
 
 | 目标 | Release 中的文件 |
 | --- | --- |
@@ -166,7 +166,7 @@ Android 将动态库和注册描述打入 AAR，iOS 将带注册描述的 XCFram
 | Flutter macOS | Apple Silicon 版 `VesperDesktop.xcframework.zip`，pub.dev 包内也含该桥接库 |
 | Flutter Linux 和 Windows | `vesper-flutter-linux-{x64,arm64}.zip` 和 `vesper-flutter-windows-{x64,arm64}.zip` 可供单一目标自行集成。pub.dev 包已包含四个目标的桥接库。 |
 
-插件开发者使用的预编译 CLI 和校验和见独立的 [Plugin SDK Release](https://github.com/umbrella22/Vesper/releases/tag/plugin-sdk-v0.15.0)。
+插件开发者使用的预编译 CLI 和校验和见独立的 [Plugin SDK Release](https://github.com/umbrella22/Vesper/releases/tag/plugin-sdk-v0.15.1)。
 
 <a name="仓库结构"></a>
 

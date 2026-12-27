@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.15.1 - 2026-12-27
+
+- Update Media3 to 1.11.2, AndroidX Core to 1.20.0, Activity to 1.13.1 and MediaRouter to 1.9.1. The Compose example uses Fragment 1.9.2.
+- Build the JNI bridge with Rust 1.101.0 and jni 0.22.5.
+
 - Update Compose BOM to 2026.12.00, Gradle Wrapper to 9.9.4, and test dependency org.json:json to 20261213.
 
 ## 0.15.0 - 2026-12-06

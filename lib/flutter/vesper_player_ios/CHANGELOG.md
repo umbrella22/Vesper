@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.15.1 - 2026-12-27
+
+- Update the SwiftPM host kit and build with Flutter 3.50.4.
+
 ## 0.15.0 - 2026-12-06
 
 ## 0.14.0 - 2026-12-06

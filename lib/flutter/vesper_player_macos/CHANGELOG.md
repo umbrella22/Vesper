@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.15.1 - 2026-12-27
+
+- Build the Apple Silicon bridge with Rust 1.101.0 and Flutter 3.50.4.
+
 ## 0.15.0 - 2026-12-06
 
 - Ship the SwiftPM bridge for Apple Silicon (arm64).

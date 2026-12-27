@@ -98,8 +98,12 @@ jobs:
     uses: ./.github/workflows/flutter-texture-bridge.yml
 
   flutter-quality:
-    name: Flutter Shared Analyze and Test
+    name: Flutter Shared Analyze and Test (${{ matrix.flutter }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flutter: ["3.47.2", "3.50.4"]
 
     steps:
       - name: Checkout
@@ -116,10 +120,10 @@ jobs:
       - name: Set up Vesper CLI
         uses: ./.github/actions/setup-vesper-cli
 
-      - name: Set up current Flutter
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.2"
+          flutter-version: ${{ matrix.flutter }}
           channel: stable
           cache: true
 
@@ -186,7 +190,7 @@ jobs:
             *) echo "::error::pub.dev returned HTTP $status for vesper_player $version."; exit 1 ;;
           esac
 
-      - name: Set up current Flutter
+      - name: Set up minimum Flutter
         if: steps.hosted.outputs.available == 'true'
         uses: subosito/flutter-action@v2
         with:
@@ -397,14 +401,14 @@ jobs:
           cp examples/flutter-host/build/app/outputs/flutter-apk/app-release.apk
           "$RUNNER_TEMP/flutter-3.47.2-app-release.apk"
 
-      - name: Set up Flutter 3.50.3
+      - name: Set up Flutter 3.50.4
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.50.3"
+          flutter-version: "3.50.4"
           channel: stable
           cache: true
 
-      - name: Build Flutter Android host release with Flutter 3.50.3 and Gradle 9.5.0
+      - name: Build Flutter Android host release with Flutter 3.50.4 and Gradle 9.5.0
         working-directory: examples/flutter-host
         shell: bash
         run: |
@@ -489,7 +493,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.2"
+          flutter-version: "3.50.4"
           channel: stable
           cache: true
 

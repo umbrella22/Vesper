@@ -33,9 +33,9 @@ With Flutter 3.47.2 or later, add the entries for your targets to the app's `pub
 
 ```yaml
 dependencies:
-  vesper_player: 0.15.0
-  vesper_player_macos: 0.15.0
-  vesper_player_desktop: 0.15.0
+  vesper_player: 0.15.1
+  vesper_player_macos: 0.15.1
+  vesper_player_desktop: 0.15.1
 ```
 
 Run `flutter pub get`. A mobile-only app needs just `vesper_player`. On desktop, the app supplies a matching libmpv with client API 2.5 or later in the 2.x series. SwiftPM embeds the arm64 bridge on macOS. CMake selects the prebuilt bridge for the target architecture on Linux and Windows. A sandboxed Mac app playing a remote URL also needs the Outgoing Connections (Client) entitlement.
@@ -72,9 +72,9 @@ Add `mavenCentral()` to the app's dependency repositories. A View-based app uses
 
 ```kotlin
 dependencies {
-    implementation("io.github.umbrella22.vesper:vesper-player-kit:0.15.0")
+    implementation("io.github.umbrella22.vesper:vesper-player-kit:0.15.1")
     // Add this for VesperPlayerSurface in Compose.
-    implementation("io.github.umbrella22.vesper:vesper-player-kit-compose:0.15.0")
+    implementation("io.github.umbrella22.vesper:vesper-player-kit-compose:0.15.1")
 }
 ```
 
@@ -84,13 +84,13 @@ dependencies {
 
 ### iOS Package
 
-In Xcode, add `https://github.com/umbrella22/VesperPlayerKit.git` with the exact version `0.15.0` and link the `VesperPlayerKit` product to the app target. Add `VesperPlayerKitUI` for the SwiftUI Stage controls. The [SwiftUI quick start](lib/ios/VesperPlayerKit/README.md#minimal-swiftui-usage) connects the controller to the view lifecycle.
+In Xcode, add `https://github.com/umbrella22/VesperPlayerKit.git` with the exact version `0.15.1` and link the `VesperPlayerKit` product to the app target. Add `VesperPlayerKitUI` for the SwiftUI Stage controls. The [SwiftUI quick start](lib/ios/VesperPlayerKit/README.md#minimal-swiftui-usage) connects the controller to the view lifecycle.
 
 <a name="harmonyos-preview"></a>
 
 ### HarmonyOS HARs
 
-Download `vesper-player-kit.har` from the [SDK release](https://github.com/umbrella22/Vesper/releases/tag/v0.15.0). For an ArkUI video surface, add `vesper-player-kit-arkui.har`. The optional Stage controls use `vesper-player-kit-arkui-ui.har`. Use HARs from the same tag, declare them as local `file:` dependencies and run `ohpm install --all`. The [DevEco Studio setup](lib/harmony/TESTING.md#integrate-the-hars) gives the entry-module paths and root overrides.
+Download `vesper-player-kit.har` from the [SDK release](https://github.com/umbrella22/Vesper/releases/tag/v0.15.1). For an ArkUI video surface, add `vesper-player-kit-arkui.har`. The optional Stage controls use `vesper-player-kit-arkui-ui.har`. Use HARs from the same tag, declare them as local `file:` dependencies and run `ohpm install --all`. The [DevEco Studio setup](lib/harmony/TESTING.md#integrate-the-hars) gives the entry-module paths and root overrides.
 
 <a name="what-you-get"></a>
 
@@ -141,13 +141,13 @@ Native hosts can probe a file, create a player and receive events through the [g
 Install the published CLI and scaffold a Rust or C++17 plugin. The Rust scaffold uses the `vesper-player-plugin` crate under the dependency name `player-plugin`.
 
 ```sh
-cargo install vesper-player-cli --version 0.15.0 --locked
+cargo install vesper-player-cli --version 0.15.1 --locked
 vesper plugin new /tmp/vesper-gain --plugin-id dev.example.gain --language rust
 ```
 
 ```toml
 [dependencies]
-player-plugin = { package = "vesper-player-plugin", version = "=0.15.0" }
+player-plugin = { package = "vesper-player-plugin", version = "=0.15.1" }
 ```
 
 <a name="mobile-native-artifact-distribution"></a>
@@ -158,7 +158,7 @@ Android hosts embed the plugin library and registry fragment in an AAR. iOS host
 
 ## Release Downloads
 
-The workspace and package metadata identify the `0.15.0` product version. The HarmonyOS HARs have their own preview version, `0.9.1-harmony.0`. The [SDK release](https://github.com/umbrella22/Vesper/releases/tag/v0.15.0) includes `SHA256SUMS.txt` for verifying the downloads.
+The workspace and package metadata identify the `0.15.1` product version. The HarmonyOS HARs have their own preview version, `0.9.1-harmony.0`. The [SDK release](https://github.com/umbrella22/Vesper/releases/tag/v0.15.1) includes `SHA256SUMS.txt` for verifying the downloads.
 
 | Target | Files in the SDK release |
 | --- | --- |
@@ -168,7 +168,7 @@ The workspace and package metadata identify the `0.15.0` product version. The Ha
 | Flutter macOS | `VesperDesktop.xcframework.zip` for Apple Silicon, also embedded in the pub.dev package |
 | Flutter Linux and Windows | `vesper-flutter-linux-{x64,arm64}.zip` and `vesper-flutter-windows-{x64,arm64}.zip` for vendoring a single target. The hosted package contains all four bridges. |
 
-Prebuilt plugin-author CLI tools and their checksums are in the separate [Plugin SDK release](https://github.com/umbrella22/Vesper/releases/tag/plugin-sdk-v0.15.0).
+Prebuilt plugin-author CLI tools and their checksums are in the separate [Plugin SDK release](https://github.com/umbrella22/Vesper/releases/tag/plugin-sdk-v0.15.1).
 
 <a name="repository-layout"></a>
 

@@ -88,10 +88,10 @@ impl FixedBlockSession {
         {
             return Err(PluginError::Contract("invalid Media3 PCM block"));
         }
-        let sample_count = input.len() / size_of::<i16>();
-        let pcm = &mut self.scratch[..sample_count];
-        for (src, dst) in input.chunks_exact(2).zip(pcm.iter_mut()) {
-            *dst = f32::from(i16::from_ne_bytes([src[0], src[1]])) / 32768.0;
+        let (samples, _) = input.as_chunks::<2>();
+        let pcm = &mut self.scratch[..samples.len()];
+        for (&src, dst) in samples.iter().zip(pcm.iter_mut()) {
+            *dst = f32::from(i16::from_ne_bytes(src)) / 32768.0;
         }
         for block in pcm.chunks_mut(self.frame_limit * channels) {
             self.processor.process_block(AudioBlock::InPlace {
@@ -103,9 +103,10 @@ impl FixedBlockSession {
                 },
             })?;
         }
-        for (src, dst) in pcm.iter().zip(output.chunks_exact_mut(2)) {
+        let (output_samples, _) = output.as_chunks_mut::<2>();
+        for (src, dst) in pcm.iter().zip(output_samples) {
             let sample = (*src * 32768.0).round() as i16;
-            dst.copy_from_slice(&sample.to_ne_bytes());
+            *dst = sample.to_ne_bytes();
         }
         Ok(())
     }

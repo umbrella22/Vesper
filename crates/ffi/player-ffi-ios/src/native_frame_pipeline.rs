@@ -1144,14 +1144,13 @@ fn open_native_video_decoder(
         .map_err(|error| unsupported(error.to_string()))
 }
 
+type SelectedIosDecoder = (Arc<dyn NativeDecoderPluginFactory>, NativePluginArtifact);
+
 fn resolve_selected_ios_decoder(
     artifacts: &[MobileNativePluginArtifact],
     request: &DecoderPluginMatchRequest,
     require_pcm_frames: bool,
-) -> Result<
-    Option<(Arc<dyn NativeDecoderPluginFactory>, NativePluginArtifact)>,
-    IosNativeFramePipelineOpenError,
-> {
+) -> Result<Option<SelectedIosDecoder>, IosNativeFramePipelineOpenError> {
     for artifact in artifacts {
         let native_artifact = artifact.loader_artifact().map_err(|error| {
             IosNativeFramePipelineOpenError::new(

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.15.1 - 2026-12-27
+
+- Build the shared Rust libraries with Rust 1.101.0 and update the DASH manifest parser to quick-xml 0.43.
+
 ## 0.15.0 - 2026-12-06
 
 ## 0.14.0 - 2026-12-06

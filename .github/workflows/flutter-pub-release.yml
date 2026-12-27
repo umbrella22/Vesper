@@ -108,7 +108,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.2"
+          flutter-version: "3.50.4"
           channel: stable
           cache: true
 
@@ -157,7 +157,7 @@ jobs:
       - uses: dart-lang/setup-dart@v1
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.2"
+          flutter-version: "3.50.4"
           channel: stable
           cache: true
       - name: Publish preview after matching mobile packages are available
@@ -178,7 +178,7 @@ jobs:
           minimum-major: "16"
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.2"
+          flutter-version: "3.50.4"
           channel: stable
           cache: true
       - run: brew install ffmpeg mpv
@@ -209,7 +209,7 @@ jobs:
       - uses: dart-lang/setup-dart@v1
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.2"
+          flutter-version: "3.50.4"
           channel: stable
           cache: true
       - name: Verify release archives and publish the desktop package

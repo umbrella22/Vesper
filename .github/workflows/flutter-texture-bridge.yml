@@ -90,17 +90,16 @@ jobs:
       - uses: subosito/flutter-action@v2
         if: runner.arch == 'X64'
         with:
-          flutter-version: "3.47.2"
+          flutter-version: "3.50.4"
           channel: stable
           cache: true
-      # Flutter 3.47.2 publishes x64 SDK archives on these two platforms.
-      # Its tagged bootstrap downloads the native arm64 Dart SDK and Flutter engine.
+      # Use the matching Flutter tag to bootstrap native arm64 Dart and engine binaries.
       - name: Bootstrap native ARM64 Flutter
         if: runner.arch == 'ARM64'
         uses: actions/checkout@v7
         with:
           repository: flutter/flutter
-          ref: 3.47.2
+          ref: 3.50.4
           path: .flutter-sdk
           persist-credentials: false
       - name: Add native Flutter to PATH

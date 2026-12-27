@@ -179,7 +179,7 @@ flutter {
 }
 
 dependencies {
-    androidTestImplementation("androidx.test:runner:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
     implementation(project.dependencies.project(":vesper-player-kit-ffmpeg-runtime"))
     implementation(project.dependencies.project(":vesper-player-kit-external-playback"))
     implementation(project.dependencies.project(":vesper-player-kit-remux-ffmpeg"))

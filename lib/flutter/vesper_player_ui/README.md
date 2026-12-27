@@ -35,8 +35,8 @@ Use the hosted packages for normal application integration:
 
 ```yaml
 dependencies:
-  vesper_player: 0.15.0
-  vesper_player_ui: 0.15.0
+  vesper_player: 0.15.1
+  vesper_player_ui: 0.15.1
 ```
 
 Repository development first runs

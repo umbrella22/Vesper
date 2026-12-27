@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.15.1 - 2026-12-27
+
+- Build the Linux and Windows bridges with Rust 1.101.0 and verify integration with Flutter 3.50.4.
+
 ## 0.15.0 - 2026-12-06
 
 - Publish the Linux and Windows x64 and arm64 bridges together on pub.dev.

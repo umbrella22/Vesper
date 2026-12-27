@@ -1,5 +1,5 @@
 group = "io.github.umbrella22.vesper.player.flutter.android"
-version = "0.15.0"
+version = "0.15.1"
 
 ext.vesperPlayerKitVersion = providers
     .gradleProperty("vesperPlayerKitVersion")
@@ -70,7 +70,7 @@ dependencies {
         implementation "io.github.umbrella22.vesper:vesper-player-kit:$vesperPlayerKitVersion"
     }
 
-    implementation "androidx.activity:activity:1.13.0"
+    implementation "androidx.activity:activity:1.13.1"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
     testImplementation "junit:junit:4.13.2"
     testImplementation "org.json:json:20261213"

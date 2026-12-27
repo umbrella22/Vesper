@@ -2,19 +2,25 @@
 
 ## Unreleased
 
+## 0.15.1 - 2026-12-27
+
 <!-- release-notes:en -->
 
-- Fix three `serde_json` security advisories (`1.0.157`), replace yanked `serde` (`1.0.230`) and `owned_ttf_parser` (`0.25.3`), and refresh compatible Rust workspace dependencies.
+- Build with Rust 1.101.0 and publish with Flutter 3.50.4. The minimum versions remain Rust 1.99.0 and Flutter 3.47.2.
+- Update Rust dependencies including `quick-xml` 0.43, `jni` 0.22.5 and Windows bindings 0.101. Resolve three `serde_json` advisories with 1.0.157 and replace yanked `serde` and `owned_ttf_parser` releases.
 - Upgrade the desktop WGPU renderer and vendored WGPUI integration to `wgpu` 31.0.1.
-- Update Android builds to Gradle Wrapper 9.9.4, Compose BOM 2026.12.00, and `org.json:json` 20261213.
-- Update Flutter UI and external playback packages to `material_ui` `^1.13.0` and `cupertino_ui` `^1.1.8`, and test the newer Flutter CI leg against Flutter 3.50.3.
+- Keep the Linux desktop examples connected to D-Bus when a message contains extension fields or flags. Backport the fix for RUSTSEC-2026-0724 to the zbus 5 dependency used by AccessKit and the file chooser.
+- Update Android to Media3 1.11.2, AndroidX Core 1.20.0, Activity 1.13.1, MediaRouter 1.9.1, Compose BOM 2026.12.00 and Gradle 9.9.4.
+- Update Flutter UI to `material_ui` 1.14.0 and `cupertino_ui` 1.1.8. Test shared packages on both supported Flutter toolchains.
 
 <!-- release-notes:zh-CN -->
 
-- 修复 `serde_json` 的 3 个安全公告（升级至 `1.0.157`），替换已撤回的 `serde`（`1.0.230`）和 `owned_ttf_parser`（`0.25.3`），并更新兼容的 Rust 工作区依赖。
+- 使用 Rust 1.101.0 构建，使用 Flutter 3.50.4 发布。最低支持版本仍为 Rust 1.99.0 和 Flutter 3.47.2。
+- 更新 Rust 依赖，包括 `quick-xml` 0.43、`jni` 0.22.5 和 Windows 绑定 0.101。将 `serde_json` 升到 1.0.157 修复三项安全公告，并替换已撤回的 `serde` 和 `owned_ttf_parser` 版本。
 - 将桌面 WGPU 渲染器与仓库内置 WGPUI 集成升级至 `wgpu` 31.0.1。
-- 将 Android 构建更新至 Gradle Wrapper 9.9.4、Compose BOM 2026.12.00 和 `org.json:json` 20261213。
-- 将 Flutter UI 与外部播放包更新至 `material_ui` `^1.13.0` 和 `cupertino_ui` `^1.1.8`，并将新版 Flutter CI 验证矩阵更新至 Flutter 3.50.3。
+- 将 RUSTSEC-2026-0724 修复回移到 AccessKit 和文件选择器依赖的 zbus 5，避免 Linux 桌面示例收到包含扩展字段或标志的消息时断开 D-Bus 连接。
+- Android 升级至 Media3 1.11.2、AndroidX Core 1.20.0、Activity 1.13.1、MediaRouter 1.9.1、Compose BOM 2026.12.00 和 Gradle 9.9.4。
+- Flutter UI 升级至 `material_ui` 1.14.0 和 `cupertino_ui` 1.1.8，共享包在两个 Flutter 版本上运行测试。
 
 ## 0.15.0 - 2026-12-06
 

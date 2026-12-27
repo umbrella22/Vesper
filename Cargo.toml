@@ -16,17 +16,20 @@ members = [
     "crates/tools/*",
     "examples/basic-player",
 ]
-exclude = ["third_party/wgpui"]
+exclude = ["third_party/wgpui", "crates/vendor/zbus"]
 resolver = "3"
+
+[patch.crates-io]
+# AccessKit still requires zbus 5. See third_party/zbus/VESPER.md.
+zbus = { path = "crates/vendor/zbus" }
 
 [workspace.package]
 authors = ["umbrella22"]
 edition = "2024"
-homepage = "https://github.com/umbrella22/Vesper"
 license = "Apache-2.0"
 repository = "https://github.com/umbrella22/Vesper"
 rust-version = "1.99.0"
-version = "0.15.0"
+version = "0.15.1"
 
 [workspace.dependencies]
 anyhow = "1.0.105"
@@ -37,15 +40,15 @@ ffmpeg-next = { version = "9.1.0", default-features = false }
 flate2 = "1.1.11"
 getrandom = "0.4.4"
 hex = "0.4.3"
-indexmap = { version = "2.14.2", features = ["serde"] }
+indexmap = { version = "2.15.0", features = ["serde"] }
 libloading = "0.9.1"
 nix = { version = "0.32.0", default-features = false, features = ["process", "signal"] }
 pollster = "1.0.3"
 proc-macro2 = "1.0.107"
-quick-xml = "0.42.0"
+quick-xml = "0.43.0"
 quote = "1.0.47"
 regex = "1.13.2"
-rustix = { version = "1.1.6", features = ["fs"] }
+rustix = { version = "1.1.7", features = ["fs"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 semver = "1.0.28"
@@ -53,17 +56,17 @@ sha1 = "0.11.0"
 sha2 = "0.11.3"
 signal-hook = "0.4.6"
 syn = "3.0.10"
-tar = "0.4.46"
+tar = "0.4.47"
 tempfile = "3.27.0"
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 toml = { version = "1.2.3", features = ["preserve_order"] }
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "fmt"] }
 unicode-casefold = "0.2.0"
 unicode-normalization = "0.1.26"
 url = "2.5.9"
-uuid = { version = "1.29.3", features = ["serde"] }
-zip = { version = "9.9.0", default-features = false }
+uuid = { version = "1.30.0", features = ["serde"] }
+zip = { version = "9.10.1", default-features = false }
 xz2 = "0.1.7"
 x509-parser = "0.18.1"
 wgpu = "31.0.1"

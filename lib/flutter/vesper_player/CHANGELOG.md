@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.15.1 - 2026-12-27
+
+- Build and publish with Flutter 3.50.4 while retaining Flutter 3.47.2 compatibility.
+
 ## 0.15.0 - 2026-12-06
 
 - Add release installation paths for Apple Silicon and x64/arm64 Linux and Windows.

@@ -108,8 +108,8 @@ extensions.configure<ApplicationExtension>("android") {
         applicationId = "io.github.umbrella22.vesper.example.androidcomposehost"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1500
-        versionName = "0.15.0"
+        versionCode = 1501
+        versionName = "0.15.1"
 
         ndk {
             abiFilters += configuredAndroidAbis
@@ -159,9 +159,9 @@ dependencies {
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.fragment:fragment:1.9.1")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.fragment:fragment:1.9.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -172,7 +172,7 @@ dependencies {
     implementation(project.dependencies.project(":vesper-player-kit-ffmpeg-runtime"))
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
-    debugImplementation("androidx.media3:media3-exoplayer-rtsp:1.11.1")
+    debugImplementation("androidx.media3:media3-exoplayer-rtsp:1.11.2")
 }
 
 val buildPlayerRemuxFfmpegAndroidPlugin = tasks.register<Exec>("buildPlayerRemuxFfmpegAndroidPlugin") {

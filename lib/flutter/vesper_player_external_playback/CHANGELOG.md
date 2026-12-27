@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Update material_ui to ^1.13.0.
+## 0.15.1 - 2026-12-27
+
+- Update material_ui to ^1.14.0 and the Android MediaRouter integration to 1.9.1.
 
 ## 0.15.0 - 2026-12-06
 

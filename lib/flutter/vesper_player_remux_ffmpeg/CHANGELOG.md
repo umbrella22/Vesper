@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.15.1 - 2026-12-27
+
+- Align Android and SwiftPM remux plugin dependencies with the updated native kits.
+
 ## 0.15.0 - 2026-12-06
 
 ## 0.14.0 - 2026-12-06
