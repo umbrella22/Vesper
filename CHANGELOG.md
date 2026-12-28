@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+<!-- release-notes:en -->
+
+- Require Rust and Cargo 1.101.0 for the SDK, CLI, generated Rust plugins and desktop examples. Remap Rust source paths in release builds.
+- Reuse HLS download paths, store common DASH timeline attributes inline and serialize mobile queue snapshots with fewer allocations.
+
+<!-- release-notes:zh-CN -->
+
+- SDK、CLI、新生成的 Rust 插件和桌面示例的最低 Rust 和 Cargo 版本均为 1.101.0，release 构建统一裁剪 Rust 源码路径。
+- HLS 下载规划复用分段路径，DASH 时间线就地保存常用属性，移动端队列快照减少序列化时的内存分配。
+
 ## 0.15.1 - 2026-12-27
 
 <!-- release-notes:en -->

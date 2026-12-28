@@ -11,7 +11,7 @@ use player_runtime::{
     SequenceSourceState, SequenceWarmupGoal, SequenceWarmupReport, SequenceWarmupStatus,
     SequenceWarmupTaskId, SequenceWarmupTaskSnapshot,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Value, json};
 
 /// Maximum encoded request accepted by the mobile sequence bridge.
@@ -88,7 +88,8 @@ impl MobileSequenceBridgeSession {
 
     /// Returns the authoritative snapshot as a typed JSON envelope.
     pub fn snapshot_json(&self) -> String {
-        ok_envelope(snapshot_value(&self.coordinator.snapshot(), Instant::now()))
+        let snapshot = self.coordinator.snapshot();
+        ok_envelope(snapshot_output(&snapshot, Instant::now()))
     }
 
     /// Drains a bounded event batch as a typed JSON envelope.
@@ -107,7 +108,11 @@ impl MobileSequenceBridgeSession {
             .iter()
             .map(|event| event_value(event, now))
             .collect::<Vec<_>>();
-        ok_envelope(json_object([("events", Value::Array(events))]))
+        #[derive(Serialize)]
+        struct EventBatch {
+            events: Vec<Value>,
+        }
+        ok_envelope(EventBatch { events })
     }
 
     /// Returns safe preload intents for host-registry execution.
@@ -607,119 +612,195 @@ fn json_object<const N: usize>(fields: [(&str, Value); N]) -> Value {
     Value::Object(object)
 }
 
-fn snapshot_value(snapshot: &SequenceSnapshot, now: Instant) -> Value {
-    // Interpolating a Value into json! serializes it into a new tree. Move the
-    // already encoded items and batches into the snapshot exactly once.
-    let mut result = json!({
-        "sequenceId": snapshot.sequence_id.as_str(),
-        "sessionGeneration": snapshot.session_generation.get(),
-        "activationEpoch": snapshot.activation_epoch.get(),
-        "activeItemId": snapshot.active_item_id.as_ref().map(SequenceItemId::as_str),
-        "previousEndReached": snapshot.previous_end_reached,
-        "nextEndReached": snapshot.next_end_reached,
-        "droppedEvents": snapshot.dropped_events,
-        "warmupStats": {
-            "started": snapshot.warmup_stats.started,
-            "completed": snapshot.warmup_stats.completed,
-            "cancelled": snapshot.warmup_stats.cancelled,
-            "failed": snapshot.warmup_stats.failed,
-            "unsupported": snapshot.warmup_stats.unsupported,
-            "cacheHits": snapshot.warmup_stats.cache_hits,
-            "cacheMisses": snapshot.warmup_stats.cache_misses,
-            "expectedBytes": snapshot.warmup_stats.expected_bytes,
-            "actualBytes": snapshot.warmup_stats.actual_bytes,
-            "evictedEntries": snapshot.warmup_stats.evicted_entries,
-        },
-    });
-    result["items"] = snapshot
-        .items
-        .iter()
-        .map(|item| {
-            json_object([
-                ("item", item_value(&item.item)),
-                ("index", Value::from(item.index)),
-                ("isActive", Value::Bool(item.is_active)),
-            ])
-        })
-        .collect();
-    result["pendingRequests"] = snapshot
-        .pending_requests
-        .iter()
-        .map(|request| pending_request_value(request, now))
-        .collect();
-    result["requestFailures"] = snapshot
-        .request_failures
-        .iter()
-        .map(request_failure_value)
-        .collect();
-    result["warmupTasks"] = snapshot
-        .warmup_tasks
-        .iter()
-        .map(warmup_task_value)
-        .collect();
-    result
+// Borrow fields from the authoritative snapshot. Keep the sorted key order
+// and explicit nulls of the original JSON maps.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SnapshotOutput<'a> {
+    activation_epoch: u64,
+    active_item_id: Option<&'a str>,
+    dropped_events: u64,
+    #[serde(serialize_with = "serialize_items")]
+    items: &'a [player_runtime::SequenceItemSnapshot],
+    next_end_reached: bool,
+    pending_requests: Vec<Value>,
+    previous_end_reached: bool,
+    request_failures: Vec<Value>,
+    sequence_id: &'a str,
+    session_generation: u64,
+    warmup_stats: WarmupStatsOutput,
+    warmup_tasks: Vec<Value>,
 }
 
-fn item_value(item: &SequenceItem) -> Value {
-    let mut value = json!({
-        "itemId": item.item_id.as_str(),
-        "contentIdentity": {
-            "providerNamespace": item.content_identity.provider_namespace,
-            "value": item.content_identity.value,
-        },
-        "mediaKind": media_kind_wire(item.media_kind),
-        "providerMetadataRef": item.provider_metadata_ref,
-        "preloadProfile": {
-            "expectedMemoryBytes": item.preload_profile.expected_memory_bytes,
-            "expectedDiskBytes": item.preload_profile.expected_disk_bytes,
-            "ttlMs": item.preload_profile.ttl.map(duration_millis),
-            "warmupWindowMs": item.preload_profile.warmup_window.map(duration_millis),
-        },
-    });
-    value["sourceState"] = source_state_value(&item.source_state);
-    value
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WarmupStatsOutput {
+    actual_bytes: u64,
+    cache_hits: u64,
+    cache_misses: u64,
+    cancelled: u64,
+    completed: u64,
+    evicted_entries: u64,
+    expected_bytes: u64,
+    failed: u64,
+    started: u64,
+    unsupported: u64,
 }
 
-fn source_state_value(state: &SequenceSourceState) -> Value {
+fn snapshot_output(snapshot: &SequenceSnapshot, now: Instant) -> SnapshotOutput<'_> {
+    SnapshotOutput {
+        activation_epoch: snapshot.activation_epoch.get(),
+        active_item_id: snapshot.active_item_id.as_ref().map(SequenceItemId::as_str),
+        dropped_events: snapshot.dropped_events,
+        items: &snapshot.items,
+        next_end_reached: snapshot.next_end_reached,
+        pending_requests: snapshot
+            .pending_requests
+            .iter()
+            .map(|request| pending_request_value(request, now))
+            .collect(),
+        previous_end_reached: snapshot.previous_end_reached,
+        request_failures: snapshot
+            .request_failures
+            .iter()
+            .map(request_failure_value)
+            .collect(),
+        sequence_id: snapshot.sequence_id.as_str(),
+        session_generation: snapshot.session_generation.get(),
+        warmup_stats: WarmupStatsOutput {
+            actual_bytes: snapshot.warmup_stats.actual_bytes,
+            cache_hits: snapshot.warmup_stats.cache_hits,
+            cache_misses: snapshot.warmup_stats.cache_misses,
+            cancelled: snapshot.warmup_stats.cancelled,
+            completed: snapshot.warmup_stats.completed,
+            evicted_entries: snapshot.warmup_stats.evicted_entries,
+            expected_bytes: snapshot.warmup_stats.expected_bytes,
+            failed: snapshot.warmup_stats.failed,
+            started: snapshot.warmup_stats.started,
+            unsupported: snapshot.warmup_stats.unsupported,
+        },
+        warmup_tasks: snapshot
+            .warmup_tasks
+            .iter()
+            .map(warmup_task_value)
+            .collect(),
+    }
+}
+
+fn serialize_items<S: Serializer>(
+    items: &[player_runtime::SequenceItemSnapshot],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Entry<'a> {
+        index: usize,
+        is_active: bool,
+        item: Item<'a>,
+    }
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Item<'a> {
+        content_identity: Content<'a>,
+        item_id: &'a str,
+        media_kind: &'static str,
+        preload_profile: Profile,
+        provider_metadata_ref: Option<&'a str>,
+        #[serde(serialize_with = "serialize_source_state")]
+        source_state: &'a SequenceSourceState,
+    }
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Content<'a> {
+        provider_namespace: &'a str,
+        value: &'a str,
+    }
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Profile {
+        expected_disk_bytes: u64,
+        expected_memory_bytes: u64,
+        ttl_ms: Option<u64>,
+        warmup_window_ms: Option<u64>,
+    }
+
+    serializer.collect_seq(items.iter().map(|entry| {
+        let item = &entry.item;
+        let profile = &item.preload_profile;
+        Entry {
+            index: entry.index,
+            is_active: entry.is_active,
+            item: Item {
+                content_identity: Content {
+                    provider_namespace: &item.content_identity.provider_namespace,
+                    value: &item.content_identity.value,
+                },
+                item_id: item.item_id.as_str(),
+                media_kind: media_kind_wire(item.media_kind),
+                preload_profile: Profile {
+                    expected_disk_bytes: profile.expected_disk_bytes,
+                    expected_memory_bytes: profile.expected_memory_bytes,
+                    ttl_ms: profile.ttl.map(duration_millis),
+                    warmup_window_ms: profile.warmup_window.map(duration_millis),
+                },
+                provider_metadata_ref: item.provider_metadata_ref.as_deref(),
+                source_state: &item.source_state,
+            },
+        }
+    }))
+}
+
+fn serialize_source_state<S: Serializer>(
+    state: &SequenceSourceState,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let mut map = serializer.serialize_map(None)?;
     match state {
-        SequenceSourceState::Unresolved => json!({ "state": "unresolved", "sourceRevision": 0 }),
+        SequenceSourceState::Unresolved => {
+            map.serialize_entry("sourceRevision", &0_u64)?;
+            map.serialize_entry("state", "unresolved")?;
+        }
         SequenceSourceState::Resolving {
             request_id,
             attempt_id,
             expected_revision,
-        } => json!({
-            "state": "resolving",
-            "requestId": request_id.get(),
-            "resolutionAttemptId": attempt_id.get(),
-            "expectedSourceRevision": expected_revision.get(),
-        }),
+        } => {
+            map.serialize_entry("expectedSourceRevision", &expected_revision.get())?;
+            map.serialize_entry("requestId", &request_id.get())?;
+            map.serialize_entry("resolutionAttemptId", &attempt_id.get())?;
+            map.serialize_entry("state", "resolving")?;
+        }
         SequenceSourceState::Resolved {
             source_reference,
             revision,
             cache_identity,
             expires_at_epoch_ms,
             warmup_goal,
-        } => json_object([
-            ("state", Value::from("resolved")),
-            ("sourceReference", Value::from(source_reference.as_str())),
-            ("sourceRevision", Value::from(revision.get())),
-            ("cacheIdentity", cache_identity_value(cache_identity)),
-            ("expiresAtEpochMs", Value::from(*expires_at_epoch_ms)),
-            ("warmupGoal", Value::from(warmup_goal.as_str())),
-        ]),
-        SequenceSourceState::Expired { revision } => json!({
-            "state": "expired",
-            "sourceRevision": revision.get(),
-        }),
+        } => {
+            map.serialize_entry("cacheIdentity", &cache_identity_output(cache_identity))?;
+            map.serialize_entry("expiresAtEpochMs", expires_at_epoch_ms)?;
+            map.serialize_entry("sourceReference", source_reference.as_str())?;
+            map.serialize_entry("sourceRevision", &revision.get())?;
+            map.serialize_entry("state", "resolved")?;
+            map.serialize_entry("warmupGoal", warmup_goal.as_str())?;
+        }
+        SequenceSourceState::Expired { revision } => {
+            map.serialize_entry("sourceRevision", &revision.get())?;
+            map.serialize_entry("state", "expired")?;
+        }
         SequenceSourceState::Failed {
             revision,
             reason_code,
-        } => json!({
-            "state": "failed",
-            "sourceRevision": revision.get(),
-            "reasonCode": reason_code,
-        }),
+        } => {
+            map.serialize_entry("reasonCode", reason_code)?;
+            map.serialize_entry("sourceRevision", &revision.get())?;
+            map.serialize_entry("state", "failed")?;
+        }
     }
+    map.end()
 }
 
 fn pending_request_value(request: &SequencePendingRequest, now: Instant) -> Value {
@@ -824,7 +905,8 @@ fn request_failure_value(failure: &SequenceRequestFailure) -> Value {
 }
 
 fn preload_intent_value(intent: &SequencePreloadIntent) -> Value {
-    let mut value = json!({
+    json!({
+        "cacheIdentity": cache_identity_output(&intent.cache_identity),
         "sessionGeneration": intent.session_generation.get(),
         "itemId": intent.item_id.as_str(),
         "sourceReference": intent.source_reference.as_str(),
@@ -845,9 +927,7 @@ fn preload_intent_value(intent: &SequencePreloadIntent) -> Value {
             "ttlMs": intent.profile.ttl.map(duration_millis),
             "warmupWindowMs": intent.profile.warmup_window.map(duration_millis),
         },
-    });
-    value["cacheIdentity"] = cache_identity_value(&intent.cache_identity);
-    value
+    })
 }
 
 fn warmup_task_value(task: &SequenceWarmupTaskSnapshot) -> Value {
@@ -870,16 +950,28 @@ fn warmup_task_value(task: &SequenceWarmupTaskSnapshot) -> Value {
     })
 }
 
-fn cache_identity_value(identity: &SequenceCacheIdentity) -> Value {
-    json!({
-        "providerNamespace": identity.provider_namespace,
-        "contentIdentity": identity.content_identity,
-        "renditionIdentity": identity.rendition_identity,
-        "resourceIdentity": identity.resource_identity,
-        "accessPartition": identity.access_partition,
-        "sourceRevision": identity.source_revision.get(),
-        "canonicalKey": identity.canonical_key(),
-    })
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CacheIdentityOutput<'a> {
+    access_partition: &'a str,
+    canonical_key: String,
+    content_identity: &'a str,
+    provider_namespace: &'a str,
+    rendition_identity: &'a str,
+    resource_identity: &'a str,
+    source_revision: u64,
+}
+
+fn cache_identity_output(identity: &SequenceCacheIdentity) -> CacheIdentityOutput<'_> {
+    CacheIdentityOutput {
+        access_partition: &identity.access_partition,
+        canonical_key: identity.canonical_key(),
+        content_identity: &identity.content_identity,
+        provider_namespace: &identity.provider_namespace,
+        rendition_identity: &identity.rendition_identity,
+        resource_identity: &identity.resource_identity,
+        source_revision: identity.source_revision.get(),
+    }
 }
 
 fn navigation_value(
@@ -944,8 +1036,16 @@ fn normalize_optional_reference(
     Ok(Some(value))
 }
 
-fn ok_envelope(value: Value) -> String {
-    json_object([("ok", Value::Bool(true)), ("result", value)]).to_string()
+fn ok_envelope(result: impl Serialize) -> String {
+    #[derive(Serialize)]
+    struct Envelope<T> {
+        ok: bool,
+        result: T,
+    }
+    serde_json::to_string(&Envelope { ok: true, result }).unwrap_or_else(|_| {
+        MobileSequenceBridgeError::new("invalid_state", "sequence result could not be encoded")
+            .to_json()
+    })
 }
 
 fn duration_millis(duration: Duration) -> u64 {
@@ -1191,6 +1291,78 @@ mod tests {
         let empty: Value = serde_json::from_str(&session.drain_events_json(512)).expect("empty");
         assert_eq!(empty, json!({"ok": true, "result": {"events": []}}));
         assert!(session.drain_events_json(0).contains("invalid_argument"));
+    }
+
+    #[test]
+    fn profile_input_order_is_independent_of_sorted_snapshot_keys() {
+        let mut session = MobileSequenceBridgeSession::from_config_json(config()).expect("config");
+        let mut item: Value = serde_json::from_str(&resolved_item_json("a", 7)).expect("item");
+        // Serde accepts both named and positional inputs for this struct.
+        for profile in [
+            json!([11, 22, 33, 44]),
+            json!({"expectedMemoryBytes":11,"expectedDiskBytes":22,"ttlMs":33,"warmupWindowMs":44}),
+        ] {
+            item["preloadProfile"] = profile;
+            let replace = json!({"type":"replace", "items":[item]});
+            let response = session.execute_json(&replace.to_string(), 1_000);
+            assert!(response.contains(r#""ok":true"#), "{response}");
+            let snapshot = session.snapshot_json();
+            assert!(snapshot.contains(
+                r#""preloadProfile":{"expectedDiskBytes":22,"expectedMemoryBytes":11,"ttlMs":33,"warmupWindowMs":44}"#
+            ), "{snapshot}");
+        }
+    }
+
+    #[test]
+    fn snapshot_preserves_every_non_resolved_source_state_and_escaped_text() {
+        let mut session =
+            MobileSequenceBridgeSession::from_config_json(r#"{"sequenceId":"queue"}"#)
+                .expect("config");
+        let item = resolved_item_json("a", 7);
+        let replace = format!(r#"{{"type":"replace","items":[{item}]}}"#);
+        assert!(
+            session
+                .execute_json(&replace, 1_000)
+                .contains(r#""ok":true"#)
+        );
+        let mut snapshot = session.coordinator.snapshot();
+        let revision = SequenceSourceRevision::new(7);
+        for (state, expected) in [
+            (
+                SequenceSourceState::Unresolved,
+                json!({"sourceRevision":0, "state":"unresolved"}),
+            ),
+            (
+                SequenceSourceState::Resolving {
+                    request_id: SequenceRequestId::new(2),
+                    attempt_id: player_runtime::SequenceResolutionAttemptId::new(3),
+                    expected_revision: revision,
+                },
+                json!({"expectedSourceRevision":7, "requestId":2, "resolutionAttemptId":3, "state":"resolving"}),
+            ),
+            (
+                SequenceSourceState::Expired { revision },
+                json!({"sourceRevision":7, "state":"expired"}),
+            ),
+            (
+                SequenceSourceState::Failed {
+                    revision,
+                    reason_code: "test\"é\n".into(),
+                },
+                json!({"reasonCode":"test\"é\n","sourceRevision":7, "state":"failed"}),
+            ),
+        ] {
+            snapshot.items[0].item.source_state = state;
+            let raw = ok_envelope(snapshot_output(&snapshot, Instant::now()));
+            let value: Value = serde_json::from_str(&raw).expect("encoded state");
+            let item = &value["result"]["items"][0]["item"];
+            assert_eq!(item["sourceState"], expected);
+            assert_eq!(item.get("providerMetadataRef"), Some(&Value::Null));
+            assert_eq!(
+                item["preloadProfile"],
+                json!({"expectedDiskBytes":0,"expectedMemoryBytes":0,"ttlMs":null,"warmupWindowMs":null})
+            );
+        }
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::fmt::Write as _;
+use std::fmt::NumBuffer;
 use std::time::{Duration, Instant};
 
 /// Default maximum number of items retained by one sequence session.
@@ -196,15 +196,23 @@ impl SequenceCacheIdentity {
             self.resource_identity.as_str(),
             self.access_partition.as_str(),
         ];
-        // Allow room for the usual length prefixes and revision. Writing to a
-        // String is infallible and avoids a temporary String for each number.
+        // Lengths count UTF-8 bytes. Reuse the same decimal buffer for all fields.
         let content_bytes = values.iter().map(|value| value.len()).sum::<usize>();
         let mut key = String::with_capacity(PREFIX.len() + content_bytes + 32);
         key.push_str(PREFIX);
+        let mut length = NumBuffer::default();
         for value in values {
-            let _ = write!(key, ":{}:{value}", value.len());
+            key.push(':');
+            key.push_str(value.len().format_into(&mut length));
+            key.push(':');
+            key.push_str(value);
         }
-        let _ = write!(key, ":{}", self.source_revision.get());
+        key.push(':');
+        key.push_str(
+            self.source_revision
+                .get()
+                .format_into(&mut NumBuffer::default()),
+        );
         key
     }
 
