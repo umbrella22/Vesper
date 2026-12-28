@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-28
+
+- Align the external playback plugin with the 0.16.0 player and platform interface packages.
+
 ## 0.15.1 - 2026-12-27
 
 - Update material_ui to ^1.14.0 and the Android MediaRouter integration to 1.9.1.

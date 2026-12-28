@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-28
+
+- Update the controls to depend on `vesper_player` 0.16.0.
+
 ## 0.15.1 - 2026-12-27
 
 - Update material_ui to ^1.14.0 and cupertino_ui to ^1.1.8.

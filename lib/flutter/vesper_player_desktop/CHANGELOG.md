@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-28
+
+- Require Rust 1.101.0 for source builds of the Linux and Windows bridges and remap source paths in release builds.
+
 ## 0.15.1 - 2026-12-27
 
 - Build the Linux and Windows bridges with Rust 1.101.0 and verify integration with Flutter 3.50.4.

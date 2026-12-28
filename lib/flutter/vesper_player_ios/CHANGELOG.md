@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-28
+
+- Use VesperPlayerKit 0.16.0 through SwiftPM to reduce allocations in queue snapshot serialization.
+
 ## 0.15.1 - 2026-12-27
 
 - Update the SwiftPM host kit and build with Flutter 3.50.4.

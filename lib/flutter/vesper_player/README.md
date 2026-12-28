@@ -68,7 +68,7 @@ For Android and iOS, add the main package to `pubspec.yaml` and run
 
 ```yaml
 dependencies:
-  vesper_player: 0.15.1
+  vesper_player: 0.16.0
 ```
 
 Add these optional packages under `dependencies` when the app uses the
@@ -76,13 +76,13 @@ corresponding feature.
 
 ```yaml
   # Optional unified Android Cast / DLNA external playback.
-  vesper_player_external_playback: 0.15.1
+  vesper_player_external_playback: 0.16.0
   # Optional stage controls and AirPlay route button.
-  vesper_player_ui: 0.15.1
+  vesper_player_ui: 0.16.0
   # Optional normalized-resource playback.
-  vesper_player_source_normalizer_ffmpeg: 0.15.1
+  vesper_player_source_normalizer_ffmpeg: 0.16.0
   # Optional post-download MP4 remux.
-  vesper_player_remux_ffmpeg: 0.15.1
+  vesper_player_remux_ffmpeg: 0.16.0
 ```
 
 ### Desktop playback
@@ -92,9 +92,9 @@ three uses these direct dependencies in `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  vesper_player: 0.15.1
-  vesper_player_macos: 0.15.1
-  vesper_player_desktop: 0.15.1
+  vesper_player: 0.16.0
+  vesper_player_macos: 0.16.0
+  vesper_player_desktop: 0.16.0
 ```
 
 Run `flutter pub get` and commit `pubspec.lock` with the app. Use the same SDK

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-28
+
+- Avoid repeated preloads on Android by keeping sequence warmup IDs within the positive `Long` range.
+- Reduce allocations when serializing queue snapshots and planning HLS downloads.
+
 ## 0.15.1 - 2026-12-27
 
 - Update Media3 to 1.11.2, AndroidX Core to 1.20.0, Activity to 1.13.1 and MediaRouter to 1.9.1. The Compose example uses Fragment 1.9.2.

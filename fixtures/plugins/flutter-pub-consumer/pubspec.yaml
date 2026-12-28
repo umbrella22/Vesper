@@ -11,7 +11,7 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.14.0
-  vesper_player: 0.15.1
+  vesper_player: 0.16.0
 
 dev_dependencies:
   flutter_test:

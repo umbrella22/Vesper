@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-28
+
+- Use the 0.16.0 Android host kit to preserve warmup task IDs across the native bridge and avoid repeated preloads.
+
 ## 0.15.1 - 2026-12-27
 
 - Use AndroidX Activity 1.13.1 and the matching Media3 1.11.2 host kit.

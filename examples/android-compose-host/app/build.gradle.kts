@@ -108,8 +108,8 @@ extensions.configure<ApplicationExtension>("android") {
         applicationId = "io.github.umbrella22.vesper.example.androidcomposehost"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1501
-        versionName = "0.15.1"
+        versionCode = 1600
+        versionName = "0.16.0"
 
         ndk {
             abiFilters += configuredAndroidAbis

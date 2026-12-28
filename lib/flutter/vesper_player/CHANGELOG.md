@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-28
+
+- Use the 0.16.0 mobile host kits with leaner queue snapshots and a fix for repeated sequence preloads on Android.
+
 ## 0.15.1 - 2026-12-27
 
 - Build and publish with Flutter 3.50.4 while retaining Flutter 3.47.2 compatibility.

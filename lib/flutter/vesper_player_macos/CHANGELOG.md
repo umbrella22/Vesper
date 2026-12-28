@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-28
+
+- Build the Apple Silicon bridge with the new Rust 1.101.0 minimum and remap source paths in release builds.
+
 ## 0.15.1 - 2026-12-27
 
 - Build the Apple Silicon bridge with Rust 1.101.0 and Flutter 3.50.4.

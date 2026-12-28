@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-28
+
+- Reduce allocations when serializing playback queues and planning HLS downloads in the shared Rust runtime.
+
 ## 0.15.1 - 2026-12-27
 
 - Build the shared Rust libraries with Rust 1.101.0 and update the DASH manifest parser to quick-xml 0.43.
