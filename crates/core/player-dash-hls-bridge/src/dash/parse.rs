@@ -474,7 +474,7 @@ fn parse_segment_timeline(node: &XmlNode) -> DashHlsResult<Vec<DashSegmentTimeli
     let Some(timeline) = node.children_named("SegmentTimeline").next() else {
         return Ok(Vec::new());
     };
-    let mut entries = Vec::new();
+    let mut entries = Vec::with_capacity(timeline.children.len().min(1024));
     for entry in timeline.children_named("S") {
         let duration =
             parse_positive_u64(entry.attr("d"), "SegmentTimeline S@d")?.ok_or_else(|| {
@@ -735,9 +735,57 @@ fn normalize_relative_path(path: &str) -> String {
     }
 }
 
-// The XML tree is temporary. Only decoded entities and the final manifest
-// need owned strings for attributes.
-type XmlAttributes<'a> = HashMap<&'a str, Cow<'a, str>>;
+// A SegmentTimeline can contain thousands of S elements with just t, d and r.
+// Keep these fields inline. All other names, including namespaced attributes,
+// retain the general lookup and entity decoding rules.
+#[derive(Debug)]
+enum XmlAttributes<'a> {
+    Timing([Option<&'a str>; 3]),
+    Named(HashMap<&'a str, Cow<'a, str>>),
+}
+
+impl<'a> XmlAttributes<'a> {
+    const TIMING_KEYS: [&'static str; 3] = ["t", "d", "r"];
+
+    fn insert(&mut self, key: &'a str, value: Cow<'a, str>) {
+        match self {
+            Self::Named(named) => {
+                named.insert(key, value);
+            }
+            Self::Timing(fields) => {
+                if let Cow::Borrowed(raw) = value
+                    && let Some(index) = Self::TIMING_KEYS.iter().position(|&k| k == key)
+                {
+                    fields[index] = Some(raw);
+                    return;
+                }
+                // Promote once for extra attributes or decoded entities.
+                let mut named = HashMap::new();
+                for (k, v) in Self::TIMING_KEYS.into_iter().zip(*fields) {
+                    if let Some(raw) = v {
+                        named.insert(k, Cow::Borrowed(raw));
+                    }
+                }
+                named.insert(key, value);
+                *self = Self::Named(named);
+            }
+        }
+    }
+
+    fn get(&self, name: &str) -> Option<&str> {
+        match self {
+            Self::Timing(fields) => Self::TIMING_KEYS
+                .iter()
+                .position(|&key| key == name)
+                .and_then(|index| fields[index]),
+            Self::Named(named) => named.get(name).map(Cow::as_ref).or_else(|| {
+                named
+                    .iter()
+                    .find_map(|(key, value)| (local_name(key) == name).then_some(value.as_ref()))
+            }),
+        }
+    }
+}
 
 #[derive(Debug)]
 struct XmlNode<'a> {
@@ -751,7 +799,7 @@ impl<'a> XmlNode<'a> {
     fn new(name: &'a str) -> Self {
         Self {
             name,
-            attributes: HashMap::new(),
+            attributes: XmlAttributes::Named(HashMap::new()),
             text: String::new(),
             children: Vec::new(),
         }
@@ -762,11 +810,7 @@ impl<'a> XmlNode<'a> {
     }
 
     fn attr(&self, name: &str) -> Option<&str> {
-        self.attributes.get(name).map(Cow::as_ref).or_else(|| {
-            self.attributes
-                .iter()
-                .find_map(|(key, value)| (local_name(key) == name).then_some(value.as_ref()))
-        })
+        self.attributes.get(name)
     }
 
     fn children_named<'n>(&'n self, name: &'n str) -> impl Iterator<Item = &'n Self> {
@@ -867,7 +911,9 @@ fn parse_xml_document(input: &str) -> DashHlsResult<XmlNode<'_>> {
 }
 
 fn append_text(stack: &mut [XmlNode], text: &str) -> DashHlsResult<()> {
-    if let Some(current) = stack.last_mut() {
+    if !text.is_empty()
+        && let Some(current) = stack.last_mut()
+    {
         current.text.push_str(&decode_xml_entities(text)?);
     }
     Ok(())
@@ -897,11 +943,11 @@ fn close_node(stack: &mut Vec<XmlNode>, expected_name: &str) -> DashHlsResult<()
 
 fn find_tag_end(input: &str, tag_start: usize) -> DashHlsResult<usize> {
     let mut quote = None;
-    for (offset, ch) in input[tag_start + 1..].char_indices() {
+    for (offset, &ch) in input.as_bytes()[tag_start + 1..].iter().enumerate() {
         match (quote, ch) {
             (Some(current), next) if current == next => quote = None,
-            (None, '"' | '\'') => quote = Some(ch),
-            (None, '>') => return Ok(tag_start + 1 + offset),
+            (None, b'"' | b'\'') => quote = Some(ch),
+            (None, b'>') => return Ok(tag_start + 1 + offset),
             _ => {}
         }
     }
@@ -919,14 +965,18 @@ fn parse_start_tag(body: &str) -> DashHlsResult<(&str, XmlAttributes<'_>)> {
             "empty XML element name".to_owned(),
         ));
     }
-    let attributes = parse_attributes(&body[name_end..])?;
+    let attributes = parse_attributes(name, &body[name_end..])?;
     Ok((name, attributes))
 }
 
-fn parse_attributes(input: &str) -> DashHlsResult<XmlAttributes<'_>> {
+fn parse_attributes<'a>(name: &str, input: &'a str) -> DashHlsResult<XmlAttributes<'a>> {
     let bytes = input.as_bytes();
     let mut cursor = 0;
-    let mut attributes = HashMap::new();
+    let mut attributes = if local_name(name) == "S" {
+        XmlAttributes::Timing([None; 3])
+    } else {
+        XmlAttributes::Named(HashMap::new())
+    };
 
     while cursor < bytes.len() {
         while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
@@ -963,17 +1013,13 @@ fn parse_attributes(input: &str) -> DashHlsResult<XmlAttributes<'_>> {
         let value = if matches!(bytes[cursor], b'"' | b'\'') {
             let quote = bytes[cursor];
             cursor += 1;
-            let value_start = cursor;
-            while cursor < bytes.len() && bytes[cursor] != quote {
-                cursor += 1;
-            }
-            if cursor >= bytes.len() {
+            let Some((quoted, rest)) = bytes[cursor..].split_once(|&byte| byte == quote) else {
                 return Err(DashHlsError::InvalidMpd(format!(
                     "unterminated XML attribute {key}"
                 )));
-            }
-            let value = decode_xml_entities(&input[value_start..cursor])?;
-            cursor += 1;
+            };
+            let value = decode_xml_entities(&input[cursor..cursor + quoted.len()])?;
+            cursor = bytes.len() - rest.len();
             value
         } else {
             let value_start = cursor;
@@ -1005,8 +1051,8 @@ mod tests {
         .expect("namespaced XML");
         let node = root.children_named("MPD").next().expect("MPD");
         assert!(matches!(
-            node.attributes.get("id"),
-            Some(Cow::Borrowed("raw"))
+            &node.attributes,
+            XmlAttributes::Named(named) if matches!(named.get("id"), Some(Cow::Borrowed("raw")))
         ));
         assert_eq!(node.attr("id"), Some("raw"));
         assert_eq!(node.attr("label"), Some("A & B"));
@@ -1017,6 +1063,31 @@ mod tests {
                 Err(DashHlsError::InvalidMpd(message)) if message.contains("invalid XML entity")
             ));
         }
+    }
+
+    #[test]
+    fn quoted_attributes_preserve_utf8_and_stop_at_the_matching_quote() {
+        let attrs = parse_attributes("S", r#"label="é > 'x'" next='a "b"' empty="" d=42"#)
+            .expect("mixed quotes");
+        assert_eq!(attrs.get("label"), Some("é > 'x'"));
+        assert_eq!(attrs.get("next"), Some(r#"a "b""#));
+        assert_eq!(attrs.get("empty"), Some(""));
+        assert_eq!(attrs.get("d"), Some("42"));
+        assert!(matches!(
+            parse_attributes("S", "label='é"),
+            Err(DashHlsError::InvalidMpd(message)) if message == "unterminated XML attribute label"
+        ));
+    }
+
+    #[test]
+    fn timeline_fields_keep_namespace_fallback_and_last_exact_value() {
+        let root = parse_xml_document(r#"<S r="-1" d="1" d="&#x34;" x:t="3" x:d="5" other="ok"/>"#)
+            .expect("timeline node");
+        let entry = root.children_named("S").next().expect("entry");
+        assert_eq!(entry.attr("t"), Some("3"));
+        assert_eq!(entry.attr("d"), Some("4"));
+        assert_eq!(entry.attr("r"), Some("-1"));
+        assert_eq!(entry.attr("other"), Some("ok"));
     }
 
     #[test]

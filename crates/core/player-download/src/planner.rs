@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::fmt::Write as _;
+use std::fmt::{NumBuffer, Write as _};
 use std::path::{Path, PathBuf};
 
 use player_dash_hls_bridge::{
@@ -571,19 +571,52 @@ where
             }
         }
 
-        let media_text = rewrite_hls_media(media_id, &playlist, &local_maps);
+        let mut media_text = hls_media_header(&playlist);
+        let mut previous_map = None;
+        let mut number = NumBuffer::default();
+        segments.reserve(
+            playlist
+                .segments
+                .len()
+                .min(MAX_PLANNED_SEGMENTS - segments.len()),
+        );
         for segment in playlist.segments {
             ensure_segment_capacity(segments.len())?;
             let size = planner.probe_required_size(&segment.uri, segment.byte_range)?;
             add_total_size(&mut total_size_bytes, size)?;
-            let segment_id = format!("hls-{media_id}-{}", segment.sequence);
+            let sequence = segment.sequence.format_into(&mut number);
+            let segment_id = ["hls-", media_id, "-", sequence].concat();
+            let padding = &"00000"[sequence.len().min(5)..];
+            let extension = extension_from_uri(&segment.uri, "ts");
+            let path = [
+                "segments/",
+                media_id,
+                "-",
+                padding,
+                sequence,
+                ".",
+                extension,
+            ]
+            .concat();
+
+            // Use the exact same path in the local manifest and download record.
+            if segment.discontinuity {
+                media_text.push_str("#EXT-X-DISCONTINUITY\n");
+            }
+            if let Some(map) = segment.map_index.and_then(|index| local_maps.get(index))
+                && previous_map != Some(map)
+            {
+                let _ = writeln!(media_text, "#EXT-X-MAP:URI=\"{}\"", map.display());
+                previous_map = Some(map);
+            }
+            media_text.push_str("#EXTINF:");
+            media_text.push_str(segment.duration.unwrap_or("0"));
+            media_text.push_str(",\n");
+            media_text.push_str(&path);
+            media_text.push('\n');
             segments.push(DownloadSegmentRecord {
                 segment_id: segment_id.clone(),
-                relative_path: Some(PathBuf::from(format!(
-                    "segments/{media_id}-{:05}.{}",
-                    segment.sequence,
-                    extension_from_uri(&segment.uri, "ts")
-                ))),
+                relative_path: Some(PathBuf::from(path)),
                 uri: segment.uri,
                 sequence: Some(segment.sequence),
                 byte_range: segment.byte_range,
@@ -592,6 +625,7 @@ where
             });
             stream_segment_ids.push(segment_id);
         }
+        media_text.push_str("#EXT-X-ENDLIST\n");
 
         let playlist_resource_id = format!("hls-{media_id}-playlist");
         resources.push(DownloadResourceRecord {
@@ -777,6 +811,7 @@ fn parse_hls_media_playlist<'a>(
     let mut pending_map = None;
     let mut pending_discontinuity = false;
     validate_hls_encryption(manifest)?;
+    let base = UriBase::new(manifest_uri);
 
     for line in manifest
         .lines()
@@ -820,7 +855,7 @@ fn parse_hls_media_playlist<'a>(
                 .get("BYTERANGE")
                 .and_then(|value| parse_hls_byte_range(value, &mut previous_map_range_end));
             pending_map = Some(HlsMap {
-                uri: resolve_uri(manifest_uri, uri),
+                uri: base.resolve(uri),
                 byte_range,
             });
             continue;
@@ -851,7 +886,7 @@ fn parse_hls_media_playlist<'a>(
             maps.push(map);
         }
         segments.push(HlsSegment {
-            uri: resolve_uri(manifest_uri, line),
+            uri: base.resolve(line),
             duration: pending_duration.take(),
             byte_range: pending_byte_range.take(),
             sequence,
@@ -970,37 +1005,14 @@ fn rewrite_hls_master(
     text
 }
 
-fn rewrite_hls_media(
-    media_id: &str,
-    playlist: &HlsMediaPlaylist<'_>,
-    local_maps: &[PathBuf],
-) -> String {
-    let mut text = String::from("#EXTM3U\n");
+fn hls_media_header(playlist: &HlsMediaPlaylist<'_>) -> String {
+    let mut text = String::with_capacity(128 + playlist.segments.len() * 40);
+    text.push_str("#EXTM3U\n");
     let _ = writeln!(text, "#EXT-X-VERSION:{}", playlist.version.unwrap_or("3"));
     text.push_str("#EXT-X-PLAYLIST-TYPE:VOD\n");
     if let Some(target_duration) = playlist.target_duration {
         let _ = writeln!(text, "#EXT-X-TARGETDURATION:{target_duration}");
     }
-    let mut previous_map = None;
-    for segment in &playlist.segments {
-        if segment.discontinuity {
-            text.push_str("#EXT-X-DISCONTINUITY\n");
-        }
-        if let Some(path) = segment.map_index.and_then(|index| local_maps.get(index))
-            && previous_map != Some(path)
-        {
-            let _ = writeln!(text, "#EXT-X-MAP:URI=\"{}\"", path.display());
-            previous_map = Some(path);
-        }
-        let _ = writeln!(
-            text,
-            "#EXTINF:{},\nsegments/{media_id}-{:05}.{}",
-            segment.duration.unwrap_or("0"),
-            segment.sequence,
-            extension_from_uri(&segment.uri, "ts")
-        );
-    }
-    text.push_str("#EXT-X-ENDLIST\n");
     text
 }
 
@@ -1984,64 +1996,75 @@ fn split_quoted(input: &str, delimiter: char) -> Vec<&str> {
 }
 
 fn resolve_uri(base: &str, reference: &str) -> String {
-    let reference = reference.trim();
-    if reference.starts_with("//")
-        && let Some((scheme, _)) = base.split_once("://")
-    {
-        return format!("{scheme}:{reference}");
+    UriBase::new(base).resolve(reference)
+}
+
+// A media playlist resolves every map and segment against the same location.
+enum UriBase<'a> {
+    Local(&'a Path),
+    Remote {
+        scheme: &'a str,
+        origin: Option<&'a str>,
+        directory: &'a str,
+    },
+}
+
+impl<'a> UriBase<'a> {
+    fn new(base: &'a str) -> Self {
+        let Some((scheme, rest)) = base.split_once("://") else {
+            return Self::Local(Path::new(base).parent().unwrap_or_else(|| Path::new("")));
+        };
+        let path = base.split_once('?').map_or(base, |(path, _)| path);
+        Self::Remote {
+            scheme,
+            origin: rest.find('/').map(|i| &base[..scheme.len() + 3 + i]),
+            directory: path.rsplit_once('/').map_or(path, |(dir, _)| dir),
+        }
     }
-    if reference.split_once(':').is_some_and(|(scheme, _)| {
-        let mut characters = scheme.bytes();
-        characters
-            .next()
-            .is_some_and(|character| character.is_ascii_alphabetic())
-            && characters.all(|character| {
-                character.is_ascii_alphanumeric() || matches!(character, b'+' | b'-' | b'.')
-            })
-    }) {
-        return reference.to_owned();
+
+    fn resolve(&self, reference: &str) -> String {
+        let reference = reference.trim();
+        if reference.split_once(':').is_some_and(|(scheme, _)| {
+            let mut characters = scheme.bytes();
+            characters.next().is_some_and(|b| b.is_ascii_alphabetic())
+                && characters.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+        }) {
+            return reference.to_owned();
+        }
+        match *self {
+            Self::Local(parent) => parent.join(reference).to_string_lossy().into_owned(),
+            Self::Remote { scheme, .. } if reference.starts_with("//") => {
+                [scheme, ":", reference].concat()
+            }
+            Self::Remote {
+                origin: Some(origin),
+                ..
+            } if reference.starts_with('/') => [origin, reference].concat(),
+            Self::Remote { directory, .. } => [directory, "/", reference].concat(),
+        }
     }
-    if !base.contains("://") {
-        let parent = Path::new(base).parent().unwrap_or_else(|| Path::new(""));
-        return parent.join(reference).to_string_lossy().into_owned();
-    }
-    if reference.starts_with('/')
-        && let Some((scheme, rest)) = base.split_once("://")
-        && let Some(host_end) = rest.find('/')
-    {
-        return format!("{scheme}://{}{}", &rest[..host_end], reference);
-    }
-    let base_without_query = base.split_once('?').map(|(path, _)| path).unwrap_or(base);
-    let prefix = base_without_query
-        .rsplit_once('/')
-        .map(|(prefix, _)| prefix)
-        .unwrap_or(base_without_query);
-    let mut resolved = String::with_capacity(prefix.len() + 1 + reference.len());
-    resolved.push_str(prefix);
-    resolved.push('/');
-    resolved.push_str(reference);
-    resolved
 }
 
 fn extension_from_uri<'a>(uri: &'a str, default_extension: &'a str) -> &'a str {
-    let locator = uri.split(['?', '#']).next().unwrap_or_default();
+    // All delimiters are ASCII, so the byte offsets are UTF-8 boundaries.
+    let locator = uri
+        .as_bytes()
+        .split_once(|&b| matches!(b, b'?' | b'#'))
+        .map_or(uri, |(head, _)| &uri[..head.len()]);
     let path = match locator.split_once("://") {
         Some((_, authority_and_path)) => authority_and_path
             .split_once('/')
             .map_or("", |(_, path)| path),
         None => locator,
     };
-    let filename = path.rsplit(['/', '\\']).next().unwrap_or_default();
-    filename
-        .rsplit_once('.')
-        .map(|(_, extension)| extension)
-        .filter(|extension| {
-            !extension.is_empty()
-                && extension
-                    .chars()
-                    .all(|character| character.is_ascii_alphanumeric())
-        })
-        .unwrap_or(default_extension)
+    // A dot in a parent directory leaves a separator in the suffix, which
+    // fails the same alphanumeric check as any other invalid extension.
+    match path.as_bytes().rsplit_once(|&b| b == b'.') {
+        Some((stem, ext)) if !ext.is_empty() && ext.iter().all(u8::is_ascii_alphanumeric) => {
+            &path[stem.len() + 1..]
+        }
+        _ => default_extension,
+    }
 }
 
 fn parse_flv_clip_manifest(base_uri: &str, manifest: &str) -> PlayerResult<Vec<String>> {
@@ -2085,7 +2108,7 @@ fn planning_error(
 #[cfg(test)]
 mod tests {
     use super::{
-        DownloadPlanner, DownloadPlanningClient, dash_event_attribute,
+        DownloadPlanner, DownloadPlanningClient, dash_event_attribute, extension_from_uri,
         parse_iso8601_duration_seconds, resolve_uri,
     };
     use crate::{
@@ -2160,6 +2183,22 @@ mod tests {
     }
 
     #[test]
+    fn download_extensions_use_only_the_last_filename_before_a_query_or_fragment() {
+        for (uri, expected) in [
+            ("https://cdn.test", "bin"),
+            ("https://cdn.test/a.mp4/clip?x=.mp4", "bin"),
+            ("https://cdn.test/é.1/clip.M4S#part.ts?x=1", "M4S"),
+            ("folder.mp4\\clip", "bin"),
+            ("folder\\é.srt?file=.mp4", "srt"),
+            ("clip.", "bin"),
+            ("clip.é", "bin"),
+            ("clip.mp4%20", "bin"),
+        ] {
+            assert_eq!(extension_from_uri(uri, "bin"), expected, "{uri}");
+        }
+    }
+
+    #[test]
     fn hls_media_playlist_plans_segments_and_total_size() {
         let client = FakeClient::default()
             .with_text(
@@ -2231,6 +2270,46 @@ mod tests {
                 .expect("manifest")
                 .contains("segments/media-00042.ts")
         );
+    }
+
+    #[test]
+    fn hls_index_and_rewritten_paths_match_for_large_sequences_and_mixed_locations() {
+        let uri = "https://cdn.test/v/main.m3u8?token=1";
+        let client = FakeClient::default()
+            .with_text(uri, "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:99999\n#EXTINF:1,\nclip.1.ts?x=.a\n#EXT-X-DISCONTINUITY\n//other.test/a.M4S\n/b\nhttp://cdn.test/c.mp4\n#EXT-X-ENDLIST\n")
+            .with_size("https://cdn.test/v/clip.1.ts?x=.a", 10)
+            .with_size("https://other.test/a.M4S", 11)
+            .with_size("https://cdn.test/b", 12)
+            .with_size("http://cdn.test/c.mp4", 13);
+        let index = DownloadPlanner::new(client)
+            .plan(&hls_source(uri), &DownloadProfile::default())
+            .expect("mixed segment references");
+        assert_eq!(index.total_size_bytes, Some(46));
+        let text = index.resources[0]
+            .generated_text
+            .as_deref()
+            .expect("manifest");
+        assert!(text.contains("#EXT-X-DISCONTINUITY\n#EXTINF:0,\nsegments/media-100000.M4S\n"));
+        let paths: Vec<_> = text.lines().filter(|line| !line.starts_with('#')).collect();
+        assert_eq!(
+            paths,
+            [
+                "segments/media-99999.ts",
+                "segments/media-100000.M4S",
+                "segments/media-100001.ts",
+                "segments/media-100002.mp4"
+            ]
+        );
+        for (i, path) in paths.iter().enumerate() {
+            assert_eq!(
+                index.segments[i].relative_path.as_deref(),
+                Some(std::path::Path::new(path))
+            );
+            assert_eq!(
+                index.segments[i].segment_id,
+                format!("hls-media-{}", 99999 + i)
+            );
+        }
     }
 
     #[test]

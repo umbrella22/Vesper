@@ -1,6 +1,6 @@
 //! Shared ABI validation for the export shim and the native loader.
 
-use std::mem::{align_of, size_of};
+use std::mem::size_of;
 
 use super::author::{PluginError, PluginResult};
 use super::*;
@@ -18,6 +18,10 @@ pub fn sized_pointer<T>(ptr: *const T) -> bool {
     !ptr.is_null() && ptr.is_aligned()
 }
 
+fn size_prefix<T>(ptr: *const T) -> Option<*const u32> {
+    ptr.try_cast_aligned::<u32>().filter(|_| sized_pointer(ptr))
+}
+
 /// # Safety
 /// `ptr` is null or addresses a readable ABI header and its advertised prefix.
 /// `T` is an ABI POD struct with a leading `u32 struct_size`.
@@ -31,11 +35,9 @@ pub unsafe fn read_sized<T: Copy>(ptr: *const T) -> PluginResult<T> {
 /// # Safety
 /// `ptr` is null or addresses a readable leading `u32 struct_size`.
 pub unsafe fn require_size<T>(ptr: *const T, minimum: usize) -> PluginResult<()> {
-    if !sized_pointer(ptr) || !ptr.cast::<u32>().is_aligned() {
-        return Err(PluginError::Contract("null or unaligned ABI struct"));
-    }
+    let prefix = size_prefix(ptr).ok_or(PluginError::Contract("null or unaligned ABI struct"))?;
     // SAFETY: the prefix is readable under the caller's contract and aligned.
-    if (unsafe { ptr.cast::<u32>().read() } as usize) < minimum {
+    if (unsafe { prefix.read() } as usize) < minimum {
         return Err(PluginError::Contract("undersized ABI struct"));
     }
     Ok(())
@@ -136,5 +138,5 @@ pub fn valid_plugin_id(id: &str) -> bool {
 }
 
 pub fn alignment_and_minimum_size<T>(ptr: *const T) -> bool {
-    sized_pointer(ptr) && ptr.addr().is_multiple_of(align_of::<u32>())
+    size_prefix(ptr).is_some()
 }
