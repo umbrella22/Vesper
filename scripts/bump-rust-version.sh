@@ -14,6 +14,7 @@ readonly SCRIPT_DIR REPO_ROOT
 
 readonly TOOLCHAIN_FILE="$REPO_ROOT/rust-toolchain.toml"
 readonly WORKSPACE_MANIFEST="$REPO_ROOT/Cargo.toml"
+readonly WGPUI_MANIFEST="$REPO_ROOT/examples/desktop-wgpui-host/Cargo.toml"
 readonly SCAFFOLD_ASSETS="$REPO_ROOT/crates/tools/player-cli/src/plugin_scaffold_assets.rs"
 
 GENERATED_TEMPLATES=(
@@ -31,7 +32,7 @@ Usage:
 Commands:
   bump <version>   Pin the build toolchain in rust-toolchain.toml. With
                    --msrv, also raise the workspace MSRV to the same version.
-  msrv <version>   Update the workspace MSRV only.
+  msrv <version>   Update the workspace and standalone example MSRV only.
   check            Verify every pin agrees and that the build toolchain is not
                    older than the workspace MSRV.
 
@@ -40,9 +41,9 @@ pick up compiler fixes or new stable releases; raise the MSRV only when a
 language, library, or dependency requirement needs it.
 
 Examples:
-  scripts/bump-rust-version.sh bump 1.100.0
-  scripts/bump-rust-version.sh bump 1.100.0 --msrv
-  scripts/bump-rust-version.sh msrv 1.100.0
+  scripts/bump-rust-version.sh bump 1.101.0
+  scripts/bump-rust-version.sh bump 1.101.0 --msrv
+  scripts/bump-rust-version.sh msrv 1.101.0
   scripts/bump-rust-version.sh check
 EOF
 }
@@ -74,7 +75,7 @@ validate_version() {
   local value="$1"
   local label="$2"
   if [[ ! "$value" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    die "$label must be a numeric version such as 1.100.0 (got '$value')"
+    die "$label must be a numeric version such as 1.101.0 (got '$value')"
   fi
 }
 
@@ -160,6 +161,11 @@ check_pins() {
     failures=$((failures + 1))
   fi
 
+  if ! grep -Fxq "rust-version = \"$msrv\"" "$WGPUI_MANIFEST"; then
+    echo "error: examples/desktop-wgpui-host/Cargo.toml must match workspace MSRV $msrv" >&2
+    failures=$((failures + 1))
+  fi
+
   for file in "${GENERATED_TEMPLATES[@]}"; do
     if ! grep -q 'rust-version = "{{RUST_VERSION}}"' "$file"; then
       echo "error: ${file#"$REPO_ROOT"/} must use the {{RUST_VERSION}} placeholder" >&2
@@ -212,8 +218,11 @@ bump_msrv() {
     die "workspace MSRV $version is newer than the pinned toolchain $toolchain; bump the toolchain first or pass --msrv"
   fi
 
-  require_single_match "$WORKSPACE_MANIFEST" '^[[:space:]]*rust-version[[:space:]]*='
-  replace_single_line "$WORKSPACE_MANIFEST" '^[[:space:]]*rust-version[[:space:]]*=' "rust-version = \"$version\""
+  local pattern='^[[:space:]]*rust-version[[:space:]]*='
+  require_single_match "$WORKSPACE_MANIFEST" "$pattern"
+  require_single_match "$WGPUI_MANIFEST" "$pattern"
+  replace_single_line "$WORKSPACE_MANIFEST" "$pattern" "rust-version = \"$version\""
+  replace_single_line "$WGPUI_MANIFEST" "$pattern" "rust-version = \"$version\""
   echo "Updated workspace MSRV to $version."
 }
 

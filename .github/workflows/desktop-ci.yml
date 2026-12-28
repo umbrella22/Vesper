@@ -155,7 +155,7 @@ jobs:
         uses: ./.github/actions/install-linux-desktop-deps
 
       - name: Workspace check
-        run: cargo check --workspace --exclude basic-player ${{ env.LINUX_WORKSPACE_EXCLUDES }}
+        run: cargo check --workspace ${{ env.LINUX_WORKSPACE_EXCLUDES }}
 
   rust-shared-tests:
     name: Rust Shared Tests

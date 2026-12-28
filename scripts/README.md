@@ -119,20 +119,23 @@ version along with the rest of its changelog content.
 
 ## Rust Toolchain
 
-The build toolchain is pinned in `rust-toolchain.toml`; CI jobs read that file
-through `.github/actions/setup-rust` and do not carry their own version pins.
-The workspace MSRV is declared by `rust-version` in `Cargo.toml` and may stay
-below the build toolchain until a language, library, or dependency requirement
-forces it to move. Generated plugin manifests inherit the workspace MSRV at
-build time. Cross-compilation targets are installed by each platform build
-setup rather than required for every checkout.
+CI reads the pinned build toolchain from `rust-toolchain.toml` through
+`.github/actions/setup-rust`. The workspace declares its minimum Rust version
+in `Cargo.toml`. Both currently require Rust 1.101.0. The standalone WGPUI
+example tracks that minimum and generated plugin manifests inherit it from
+the CLI at build time. Each platform build installs its cross-compilation
+targets as needed.
+
+Both workspaces use Cargo's `trim-paths = "all"` for release builds. This
+remaps Rust source paths in diagnostics and debug information. Paths embedded
+by native linkers and external tools can still appear in the final binary.
 
 Update the pins with:
 
 ```sh
-./scripts/bump-rust-version.sh bump 1.100.0          # toolchain only
-./scripts/bump-rust-version.sh bump 1.100.0 --msrv   # toolchain and MSRV
-./scripts/bump-rust-version.sh msrv 1.100.0          # MSRV only
+./scripts/bump-rust-version.sh bump 1.101.0          # toolchain only
+./scripts/bump-rust-version.sh bump 1.101.0 --msrv   # toolchain and MSRV
+./scripts/bump-rust-version.sh msrv 1.101.0          # MSRV only
 ./scripts/bump-rust-version.sh check                 # verify every pin agrees
 ```
 
@@ -141,7 +144,7 @@ A directory-level `rustup override` takes precedence over the toolchain file.
 `rustup override unset` from the repository root removes an obsolete override
 without changing the global default toolchain.
 
-Cargo 1.100 desktop plugin verification reads the selected `compiler-artifact`
+Desktop plugin verification reads the selected `compiler-artifact`
 path from the build's JSON output. Custom target/build directories and target
 triples therefore follow Cargo's configuration. Explicit plugin-path environment
 overrides continue to select an existing artifact without rebuilding it.
@@ -151,8 +154,6 @@ registry dependencies. Existing lockfile entries remain usable. Registries must
 provide publication timestamps for this policy to apply; `cargo install` does
 not apply it. For a reviewed urgent update, use
 `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo update -p <crate> --precise <version>`.
-The build toolchain enforces this resolver policy; the older MSRV is retained
-for source compatibility checks.
 
 ## Rust Plugin SDK Release
 
@@ -225,8 +226,7 @@ the local installation on macOS. When overriding its location, also add its
 ### Desktop UI
 
 `cargo run --release -p basic-player -- path/to/video.mp4` starts the GPUI
-player. The workspace-pinned compiler builds the example, which requires Rust
-1.100 or newer. The SDK crates retain their workspace MSRV. Linux desktop
+player. The example inherits the workspace MSRV. Linux desktop
 builds need the Pango 1.50+, Cairo 1.18+, HarfBuzz, Fontconfig and FreeType
 development packages alongside X11, Wayland and FFmpeg. The Linux CI package
 list is in [.github/actions/install-linux-desktop-deps](../.github/actions/install-linux-desktop-deps/action.yml).

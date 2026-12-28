@@ -175,10 +175,6 @@ jobs:
           cargo build --locked --release -p vesper-player-cli --bin vesper
 
       - name: Build VesperPlayerKit Android release asset
-        env:
-          # Keep this on the pinned release toolchain. Cargo 1.99 rejects
-          # trim-paths in the shared workspace manifest.
-          CARGO_PROFILE_RELEASE_TRIM_PATHS: all
         run: ./scripts/vesper android stage-release release-assets/android ${{ matrix.abi }}
 
       - name: Verify VesperPlayerKit Android assets are arm64-only
@@ -331,8 +327,6 @@ jobs:
           chmod 700 "${wrapper_dir}/flutter"
 
       - name: Stage Android sample APKs
-        env:
-          CARGO_PROFILE_RELEASE_TRIM_PATHS: all
         run: |
           export PATH="${RUNNER_TEMP}/vesper-flutter-bin:${PATH}"
           test "$(command -v flutter)" = "${RUNNER_TEMP}/vesper-flutter-bin/flutter"
@@ -435,8 +429,6 @@ jobs:
           echo "CURL=$curl_wrapper" >> "$GITHUB_ENV"
 
       - name: Build VesperPlayerKit iOS release assets
-        env:
-          CARGO_PROFILE_RELEASE_TRIM_PATHS: all
         run: ./scripts/vesper ios stage-release release-assets/ios --include-optional-plugins
 
       - name: Verify VesperPlayerKit iOS release assets
@@ -872,8 +864,6 @@ jobs:
 
       - name: Publish signed Maven Central deployment
         env:
-          # Rebuild with the same path mapping as the GitHub release AAR.
-          CARGO_PROFILE_RELEASE_TRIM_PATHS: all
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
