@@ -2345,7 +2345,9 @@ fn stable_warmup_task_id(
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(1_099_511_628_211);
     }
-    SequenceWarmupTaskId::new(hash.max(1))
+    // Android reads the JSON token as a signed Long. Larger integers lose
+    // their identity in JSONObject and cause valid completion reports to fail.
+    SequenceWarmupTaskId::new((hash & i64::MAX.cast_unsigned()).max(1))
 }
 
 fn validate_source_reference(reference: &SequenceSourceReference) -> SequenceResult<()> {
@@ -3129,6 +3131,29 @@ mod tests {
                 .code,
             SequenceErrorCode::StaleSource
         );
+    }
+
+    #[test]
+    fn warmup_task_ids_round_trip_through_android_signed_longs() {
+        let mut coordinator = replenishable(64);
+        let clock = now();
+        for revision in 1..=16 {
+            coordinator
+                .replace_and_activate(vec![resolved_item("a", "a", revision)], None, clock)
+                .expect("activate item");
+            let intents = coordinator.preload_intents(clock.wall_epoch_ms);
+            assert_eq!(intents.len(), 1);
+            let intent = &intents[0];
+            let token = i64::try_from(intent.warmup_task_id.get())
+                .expect("Android must preserve the numeric task ID");
+            assert!(token > 0);
+            let mut report = warmup_report(intent, SequenceWarmupStatus::Completed);
+            report.task_id = SequenceWarmupTaskId::new(token.cast_unsigned());
+            coordinator
+                .report_warmup(report)
+                .expect("accept completion");
+            assert!(coordinator.preload_intents(clock.wall_epoch_ms).is_empty());
+        }
     }
 
     #[test]

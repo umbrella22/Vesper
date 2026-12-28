@@ -83,6 +83,9 @@ class VesperPlaybackSequenceDeviceInstrumentationTest {
                     assertEquals(2L, warmup.cacheMisses)
                     assertEquals(0, warmup.activeJobs)
                     assertTrue(warmup.actualBytes > 0L)
+                    val recorded = activeSequence.snapshot.value
+                    assertEquals(2, recorded.warmupTasks.size)
+                    assertEquals(2L, (recorded.warmupStats["completed"] as Number).toLong())
                 } finally {
                     scenario.onActivity {
                         sequence?.dispose()
